@@ -40,7 +40,9 @@ public class BracketAnalysisService {
 
     public BracketAnalysis analyze(Deck deck) {
         Map<String, String> namesByOracleId = new HashMap<>();
-        Stream.concat(deck.getSignatureCards().stream(), deck.getCards().stream())
+        Stream.of(deck.getSignatureCards().stream(), deck.getCards().stream(),
+                        Stream.ofNullable(deck.getCompanion()))
+                .flatMap(cards -> cards)
                 .filter(DeckCard::includedInDeck)
                 .filter(card -> card.oracleId() != null)
                 .forEach(card -> namesByOracleId.putIfAbsent(card.oracleId(), card.name()));

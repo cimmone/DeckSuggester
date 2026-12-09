@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { API_BASE } from '../lib/api';
 
-export function AddCardBox({ securedFetch, onAddCard }) {
+export function AddCardBox({
+  securedFetch, onAddCard, placeholder = 'Add a card by name…', label = 'Card name',
+}) {
+  const suggestionsId = useId();
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -76,15 +79,15 @@ export function AddCardBox({ securedFetch, onAddCard }) {
     <div className="add-card-box" ref={boxRef}>
       <div className="input-row">
         <div className="autocomplete">
-          <input value={query} placeholder="Add a card by name…"
-            aria-label="Card name" autoComplete="off"
+          <input value={query} placeholder={placeholder}
+            aria-label={label} autoComplete="off"
             role="combobox" aria-expanded={open && suggestions.length > 0}
-            aria-controls="card-suggestions"
+            aria-controls={suggestionsId}
             onChange={(event) => setQuery(event.target.value)}
             onFocus={() => suggestions.length && setOpen(true)}
             onKeyDown={onKeyDown} />
           {open && suggestions.length > 0 && (
-            <ul className="suggestions" role="listbox" id="card-suggestions">
+            <ul className="suggestions" role="listbox" id={suggestionsId}>
               {suggestions.map((card, index) => (
                 <li key={card.scryfallId || card.name} role="option"
                   aria-selected={index === highlight}>
@@ -100,7 +103,7 @@ export function AddCardBox({ securedFetch, onAddCard }) {
             </ul>
           )}
           {open && query.trim().length >= 2 && suggestions.length === 0 && (
-            <ul className="suggestions" role="listbox" id="card-suggestions">
+            <ul className="suggestions" role="listbox" id={suggestionsId}>
               <li className="suggestion-empty">No matching cards found</li>
             </ul>
           )}

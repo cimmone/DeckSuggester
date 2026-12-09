@@ -184,6 +184,15 @@ class BracketAnalysisServiceTests {
     }
 
     @Test
+    void countsTheCompanion() {
+        given(Set.of("Companion GC"), Set.of(), Set.of());
+        Deck deck = deck(null, "Plain Card");
+        deck.setCompanion(card("Companion GC", true));
+
+        assertThat(service.analyze(deck).gameChangers()).containsExactly("Companion GC");
+    }
+
+    @Test
     void marksTheTagChecksUnavailableWhenTagsWereNotImported() {
         when(cardRepository.findGameChangerOracleIds(any())).thenReturn(Set.of());
         when(cardRepository.findOracleIdsByTag(any())).thenReturn(Map.of());

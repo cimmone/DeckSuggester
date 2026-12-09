@@ -58,6 +58,35 @@ class DeckImportServiceTests {
     }
 
     @Test
+    void reimportingKeepsTheCompanionWithoutCountingItTwice() throws Exception {
+        when(archidekt.fetchFolder(95630)).thenReturn(objectMapper.readTree("""
+                {"pageProps":{"redux":{"folders":{"rootFolder":{
+                  "id":95630,"name":"Home","subfolders":[],
+                  "decks":[{"id":26251734,"name":"Abilities Tribal"}]
+                }}}}}
+                """));
+        when(archidekt.fetchDeck(anyLong(), any())).thenReturn(objectMapper.readTree("""
+                {"pageProps":{"redux":{"deck":{"id":26251734,"name":"Abilities Tribal","cards":[
+                  {"quantity":1,"categories":["Creature"],"card":{"uid":"lurrus-id","oracleCard":{"name":"Lurrus","uid":"lurrus-oracle","cmc":3,"colors":[],"colorIdentity":[],"types":["Creature"]}}}
+                ]}}}}
+                """));
+        UserIdentity owner = new UserIdentity("alice-id", "alice", "alice-library");
+        Deck existing = new Deck();
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "id",
+                Deck.deckId("alice-id", 26251734L));
+        existing.setCompanion(new DeckCard("lurrus-id", "lurrus-oracle", "Lurrus", 3.0, List.of(), List.of(),
+                "Creature", null, 1, List.of("Companion"), true, true, null, null, null, null, null));
+        when(deckRepository.findAllById(any())).thenReturn(List.of(existing));
+
+        service.importByUrl("https://archidekt.com/folders/95630", owner, new ImportProgress());
+
+        ArgumentCaptor<List<Deck>> saved = ArgumentCaptor.captor();
+        verify(deckRepository).saveAll(saved.capture());
+        assertThat(saved.getValue().getFirst().getCompanion().name()).isEqualTo("Lurrus");
+        assertThat(saved.getValue().getFirst().getCards()).isEmpty();
+    }
+
+    @Test
     void recursivelyImportsFoldersAndMapsDeckCards() throws Exception {
         when(archidekt.fetchFolder(95630)).thenReturn(objectMapper.readTree("""
                 {"pageProps":{"redux":{"folders":{"rootFolder":{

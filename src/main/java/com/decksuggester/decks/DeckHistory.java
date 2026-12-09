@@ -14,7 +14,7 @@ import java.time.Instant;
 public class DeckHistory {
 
     public enum Action {
-        ADD_CARD, REMOVE_CARD, CHANGE_PRINTING, IMPORT, RENAME, DELETE
+        ADD_CARD, REMOVE_CARD, CHANGE_PRINTING, CHANGE_SIGNATURE_CARDS, IMPORT, RENAME, DELETE
     }
 
     @Id

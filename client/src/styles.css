@@ -299,6 +299,23 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .signature-stack-card.front { z-index: 2; }
 .signature-stack-card:not(.front) { filter: brightness(.92); }
 .signature-stack-card.choosable { cursor: pointer; }
+.signature-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.signature-heading .small-button { flex-shrink: 0; cursor: pointer; }
+.signature-empty { flex: 1; display: grid; place-items: center; margin: 16px 0 0; min-width: 200px; color: #8b968e; font-size: 13px; }
+.companion-badge { position: absolute; top: 50%; right: 7px; transform: translateY(-50%); writing-mode: vertical-rl; padding: 9px 4px; border-radius: 999px; color: #f0d99f; background: rgba(23,37,31,.9); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+/* The backdrop scrolls instead of the dialog, so the card search suggestions aren't clipped. */
+.signature-dialog-backdrop { overflow-y: auto; place-items: start center; }
+.signature-dialog { width: min(620px, 100%); overflow: visible; max-height: none; }
+.signature-slot { margin-bottom: 22px; }
+.signature-slot h3 { margin: 0 0 4px; font: 500 17px Georgia, serif; color: #1d3229; }
+.signature-slot > p { margin: 0 0 10px; color: #758079; font-size: 12px; line-height: 1.4; }
+.signature-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.signature-chips li { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid #d3d6ce; border-radius: 999px; background: #fff; color: #33473e; font-size: 13px; }
+.signature-chips button { border: 0; background: transparent; color: #6a756d; font-size: 16px; line-height: 1; cursor: pointer; }
+.signature-pickers { display: grid; gap: 8px; }
+.signature-pickers select { width: 100%; padding: 10px 12px; border: 1px solid #cfd0c6; border-radius: 10px; background: #fff; color: #415048; }
+.signature-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.signature-actions .notice { flex: 1; margin: 0; }
 .card-name.choosable { cursor: pointer; }
 .printing-language { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-size: 13px; color: #415048; }
 .printing-language select { border: 1px solid #d3d6ce; border-radius: 7px; padding: 6px 8px; background: #fff; color: #415048; }

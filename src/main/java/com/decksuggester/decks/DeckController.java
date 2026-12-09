@@ -175,6 +175,13 @@ public class DeckController {
     }
 
     /** Moves a deck into a folder, or to the library root when {@code folderId} is blank. */
+    @PutMapping("/{id}/signature-cards")
+    public Deck setSignatureCards(@PathVariable String id, @RequestBody SignatureCardsRequest request) {
+        return editService.setSignatureCards(currentUser.require(), id,
+                request == null ? null : request.commanders(),
+                request == null ? null : request.companion());
+    }
+
     @PutMapping("/{id}/cards/printing")
     public Deck changePrinting(@PathVariable String id, @RequestBody ChangePrintingRequest request) {
         return editService.changePrinting(currentUser.require(), id,
@@ -217,6 +224,9 @@ public class DeckController {
     }
 
     public record MoveDeckFolderRequest(String folderId) {
+    }
+
+    public record SignatureCardsRequest(List<String> commanders, String companion) {
     }
 
     public record ChangePrintingRequest(String currentScryfallId, String printingScryfallId) {

@@ -5,7 +5,8 @@ import { SignatureCard } from './SignatureCard';
  * A deck's signature cards. Two cards overlap, and hovering, focusing or clicking
  * one brings it to the front. Clicking a card already in front chooses its printing.
  */
-export function SignatureCards({ cards, onChoosePrinting }) {
+export function SignatureCards({ cards: commanders, companion, onChoosePrinting }) {
+  const cards = companion ? [...commanders, companion] : commanders;
   const [frontIndex, setFrontIndex] = useState(0);
   // A touch focuses a card before its click arrives, so whether it was already
   // in front has to be read when the press starts.
@@ -48,6 +49,7 @@ export function SignatureCards({ cards, onChoosePrinting }) {
             onClick={() => onClick(card, index)}
             onKeyDown={(event) => onKeyDown(event, card)}>
             <SignatureCard card={card} />
+            {card === companion && <span className="companion-badge">Companion</span>}
           </div>
         );
       })}

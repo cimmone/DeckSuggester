@@ -399,6 +399,28 @@ public class DeckImportService {
         return new CardLookups(byScryfallId, byOracleId);
     }
 
+    /** Sources may still list the companion as a deck card, so it mustn't end up counted twice. */
+    private static void keepCompanion(Deck imported, DeckCard companion) {
+        if (companion == null || imported.getSignatureCards().stream()
+                .anyMatch(card -> card.name().equalsIgnoreCase(companion.name()))) {
+            return;
+        }
+        imported.setCompanion(companion);
+        List<DeckCard> cards = new ArrayList<>(imported.getCards());
+        for (int i = 0; i < cards.size(); i++) {
+            DeckCard card = cards.get(i);
+            if (card.includedInDeck() && card.name().equalsIgnoreCase(companion.name())) {
+                if (card.quantity() > 1) {
+                    cards.set(i, card.withQuantity(card.quantity() - 1));
+                } else {
+                    cards.remove(i);
+                }
+                imported.setCards(cards);
+                return;
+            }
+        }
+    }
+
     /** Re-importing replaces a deck's document, so carry over the bracket and folder its owner chose. */
     private void keepOwnerChoices(List<Deck> decks) {
         Map<String, Deck> byId = new HashMap<>();
@@ -407,6 +429,7 @@ public class DeckImportService {
             Deck imported = byId.get(existing.getId());
             imported.setBracket(existing.getBracket());
             imported.setFolderRef(existing.getFolderRef());
+            keepCompanion(imported, existing.getCompanion());
         }
     }
 

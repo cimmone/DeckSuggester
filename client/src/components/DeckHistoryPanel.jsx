@@ -5,6 +5,7 @@ const ACTION_LABELS = {
   ADD_CARD: 'Added',
   REMOVE_CARD: 'Removed',
   CHANGE_PRINTING: 'Changed printing of',
+  CHANGE_SIGNATURE_CARDS: 'Changed signature cards of',
   IMPORT: 'Imported',
   RENAME: 'Renamed',
   DELETE: 'Deleted',

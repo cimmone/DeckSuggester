@@ -202,6 +202,139 @@ class DeckEditServiceTests {
         verify(deckRepository, never()).save(any());
     }
 
+    private Deck deckWithCommander(DeckCard commander, DeckCard... cards) {
+        Deck deck = deck(cards);
+        deck.setSignatureCards(List.of(commander));
+        givenDeck(deck);
+        return deck;
+    }
+
+    private static List<String> rows(Deck deck) {
+        return deck.getCards().stream().map(card -> card.name() + " x" + card.quantity()).toList();
+    }
+
+    @Test
+    void promotingACardFromTheMainListTakesOneCopyAndDemotesTheOldCommander() {
+        Deck deck = deckWithCommander(deckCard("old", "Old Commander", 1), deckCard("new", "New Commander", 2));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("new commander"), null);
+
+        DeckCard commander = result.getSignatureCards().getFirst();
+        assertThat(commander.scryfallId()).isEqualTo("new");
+        assertThat(commander.quantity()).isEqualTo(1);
+        assertThat(commander.categories()).containsExactly("Commander");
+        assertThat(rows(result)).containsExactly("New Commander x1", "Old Commander x1");
+        verify(historyService).record(eq(alice), any(), eq(DeckHistory.Action.CHANGE_SIGNATURE_CARDS),
+                eq(null), eq(null), eq(1));
+    }
+
+    @Test
+    void aCardOutsideTheDeckUsesItsPreferredPrinting() {
+        Deck deck = deckWithCommander(deckCard("old", "Old Commander", 1));
+        when(cardRepository.findPreferredPrinting("Thrasios")).thenReturn(Optional.of(printing("en", "Thrasios")));
+        when(cardRepository.findPreferredPrinting("Tymna")).thenReturn(Optional.of(printing("en2", "Tymna")));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("Thrasios", "Tymna"), null);
+
+        assertThat(result.getSignatureCards()).extracting(DeckCard::name).containsExactly("Thrasios", "Tymna");
+        assertThat(result.getSignatureCards().getFirst().imageUrl()).isEqualTo("https://img/en");
+    }
+
+    @Test
+    void addingACompanionTakesItOutOfTheMainListAndKeepsTheCommander() {
+        DeckCard commander = deckCard("cmd", "Commander", 1);
+        Deck deck = deckWithCommander(commander, deckCard("lurrus", "Lurrus", 1), deckCard("ring", "Sol Ring", 1));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("Commander"), "Lurrus");
+
+        assertThat(result.getCompanion().name()).isEqualTo("Lurrus");
+        assertThat(result.getCompanion().categories()).containsExactly("Companion");
+        assertThat(result.getSignatureCards()).containsExactly(commander);
+        assertThat(rows(result)).containsExactly("Sol Ring x1");
+    }
+
+    @Test
+    void removingACompanionTakesItOutOfTheDeck() {
+        Deck deck = deckWithCommander(deckCard("cmd", "Commander", 1), deckCard("ring", "Sol Ring", 1));
+        deck.setCompanion(deckCard("lurrus", "Lurrus", 1));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("Commander"), " ");
+
+        assertThat(result.getCompanion()).isNull();
+        assertThat(rows(result)).containsExactly("Sol Ring x1");
+    }
+
+    @Test
+    void cardsCanSwapRolesWithoutChangingPrintingOrTheMainList() {
+        Deck deck = deckWithCommander(deckCard("a-print", "Card A", 1), deckCard("ring", "Sol Ring", 1));
+        deck.setCompanion(deckCard("b-print", "Card B", 1));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("Card B"), "Card A");
+
+        assertThat(result.getSignatureCards().getFirst().scryfallId()).isEqualTo("b-print");
+        assertThat(result.getSignatureCards().getFirst().categories()).containsExactly("Commander");
+        assertThat(result.getCompanion().scryfallId()).isEqualTo("a-print");
+        assertThat(result.getCompanion().categories()).containsExactly("Companion");
+        assertThat(rows(result)).containsExactly("Sol Ring x1");
+    }
+
+    @Test
+    void aReplacedCommanderMergesIntoItsExistingMainListRow() {
+        Deck deck = deckWithCommander(deckCard("old", "Old", 1), deckCard("old-2", "Old", 2), deckCard("new", "New", 1));
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("New"), null);
+
+        assertThat(rows(result)).containsExactly("Old x3");
+    }
+
+    @Test
+    void changingCommandersUpdatesTheColorIdentity() {
+        DeckCard red = new DeckCard("r", "o", "Red", 1.0, List.of(), List.of("Red"), "Creature", null, 1,
+                List.of(), true, true, null, null, null, null, null);
+        DeckCard blue = new DeckCard("b", "o", "Blue", 1.0, List.of(), List.of("Blue"), "Creature", null, 1,
+                List.of(), true, true, null, null, null, null, null);
+        Deck deck = deckWithCommander(red, blue);
+
+        Deck result = service.setSignatureCards(alice, deck.getId(), List.of("Blue"), null);
+
+        assertThat(result.getColorIdentity()).containsExactly("Blue");
+    }
+
+    @Test
+    void keepingTheSameSelectionChangesNothing() {
+        Deck deck = deckWithCommander(deckCard("cmd", "Commander", 1));
+
+        service.setSignatureCards(alice, deck.getId(), List.of("COMMANDER"), null);
+
+        verify(deckRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsAnInvalidSelection() {
+        Deck deck = deckWithCommander(deckCard("cmd", "Commander", 1));
+        when(cardRepository.findPreferredPrinting("Frogzilla")).thenReturn(Optional.empty());
+
+        for (List<String> commanders : List.of(List.<String>of(), List.of("A", "B", "C"), List.of("A", "a"),
+                List.of(" "), List.of("Frogzilla"))) {
+            assertThatThrownBy(() -> service.setSignatureCards(alice, deck.getId(), commanders, null))
+                    .isInstanceOf(InvalidRequestException.class);
+        }
+        assertThatThrownBy(() -> service.setSignatureCards(alice, deck.getId(), List.of("Commander"), "commander"))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(deckRepository, never()).save(any());
+    }
+
+    @Test
+    void changingTheCompanionsPrintingUpdatesTheCompanion() {
+        Deck deck = deckWithCommander(deckCard("cmd", "Commander", 1));
+        deck.setCompanion(deckCard("lurrus-ja", "Lurrus", 1));
+        when(cardRepository.findFirstByScryfallId("lurrus-en")).thenReturn(Optional.of(printing("lurrus-en", "Lurrus")));
+
+        Deck result = service.changePrinting(alice, deck.getId(), "lurrus-ja", "lurrus-en");
+
+        assertThat(result.getCompanion().scryfallId()).isEqualTo("lurrus-en");
+    }
+
     @Test
     void addingACardThatIsNotAKnownScryfallCardIsRejected() {
         Deck deck = deck();

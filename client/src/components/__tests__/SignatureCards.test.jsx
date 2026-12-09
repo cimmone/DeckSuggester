@@ -79,6 +79,19 @@ describe('SignatureCards', () => {
     expect(onChoosePrinting).toHaveBeenCalledWith(braids);
   });
 
+  it('shows a companion in the stack with a label, and it can choose a printing', () => {
+    const onChoosePrinting = vi.fn();
+    const lurrus = { scryfallId: 'l', name: 'Lurrus' };
+    render(<SignatureCards cards={[atraxa]} companion={lurrus} onChoosePrinting={onChoosePrinting} />);
+    const card = screen.getByRole('group', { name: 'Lurrus' });
+
+    expect(screen.getAllByRole('group')).toHaveLength(2);
+    expect(screen.getByText('Companion')).toBeInTheDocument();
+    fireEvent.mouseEnter(card);
+    fireEvent.click(card);
+    expect(onChoosePrinting).toHaveBeenCalledWith(lurrus);
+  });
+
   it('chooses a printing with Enter', () => {
     const onChoosePrinting = vi.fn();
     render(<SignatureCards cards={[atraxa]} onChoosePrinting={onChoosePrinting} />);

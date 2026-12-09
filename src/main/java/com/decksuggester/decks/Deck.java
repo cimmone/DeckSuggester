@@ -36,6 +36,9 @@ public class Deck {
     /** The signature card(s)/commander(s) the deck is built around. */
     private List<DeckCard> signatureCards;
 
+    /** The companion, kept outside the deck's cards; null when there is none. */
+    private DeckCard companion;
+
     /** Optional {@link Folder} id the deck lives in; null means the library root. */
     private String folderRef;
 
@@ -162,6 +165,14 @@ public class Deck {
     public void setSignatureCards(List<DeckCard> signatureCards) {
         this.signatureCards = signatureCards == null ? List.of() : List.copyOf(signatureCards);
         this.colorIdentity = computeColorIdentity(this.signatureCards, this.cards);
+    }
+
+    public DeckCard getCompanion() {
+        return companion;
+    }
+
+    public void setCompanion(DeckCard companion) {
+        this.companion = companion;
     }
 
     public String getFolderRef() {

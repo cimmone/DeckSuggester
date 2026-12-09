@@ -7,6 +7,7 @@ import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
 import { PrintingPicker } from '../components/PrintingPicker';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
 import { SignatureCards } from '../components/SignatureCards';
+import { SignatureCardsDialog } from '../components/SignatureCardsDialog';
 import { Toasts } from '../components/Toasts';
 import { API_BASE, createSecuredFetch } from '../lib/api';
 import { navigate } from '../lib/router';
@@ -19,6 +20,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [showHistory, setShowHistory] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const [printingCard, setPrintingCard] = useState(null);
+  const [editingSignatureCards, setEditingSignatureCards] = useState(false);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
@@ -154,14 +156,19 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
             </section>
 
             <div className="deck-overview">
-              {signatureCards.length > 0 && (
-                <section className="signature-section">
-                  <div className="library-heading">
-                    <div><p className="eyebrow">Commander</p><h2>Signature cards</h2></div>
-                  </div>
-                  <SignatureCards cards={signatureCards} onChoosePrinting={setPrintingCard} />
-                </section>
-              )}
+              <section className="signature-section">
+                <div className="signature-heading">
+                  <div><p className="eyebrow">Commander</p><h2>Signature cards</h2></div>
+                  <button type="button" className="small-button" onClick={() => setEditingSignatureCards(true)}>
+                    Change
+                  </button>
+                </div>
+                {signatureCards.length > 0 ? (
+                  <SignatureCards cards={signatureCards} companion={deck.companion} onChoosePrinting={setPrintingCard} />
+                ) : (
+                  <p className="signature-empty">No commander chosen yet.</p>
+                )}
+              </section>
               <BracketPanel deck={deck} securedFetch={securedFetch} onDeckChange={setDeck} />
             </div>
 
@@ -186,6 +193,16 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
       {showRecommendations && deck && (
         <RecommendationsDialog deck={deck} securedFetch={securedFetch}
           onAddCard={addCard} onClose={() => setShowRecommendations(false)} />
+      )}
+      {editingSignatureCards && deck && (
+        <SignatureCardsDialog deck={deck} securedFetch={securedFetch}
+          onSaved={(updated) => {
+            setDeck(updated);
+            setHistoryKey((key) => key + 1);
+            setEditingSignatureCards(false);
+            pushToast('Updated the signature cards.', 'success');
+          }}
+          onClose={() => setEditingSignatureCards(false)} />
       )}
       {printingCard && (
         <PrintingPicker card={printingCard} securedFetch={securedFetch}

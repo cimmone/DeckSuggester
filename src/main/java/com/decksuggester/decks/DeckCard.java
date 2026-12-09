@@ -33,6 +33,19 @@ public record DeckCard(
         quantity = Math.max(quantity, 1);
     }
 
+    public DeckCard withQuantity(int newQuantity) {
+        return new DeckCard(scryfallId, oracleId, name, manaValue, colors, colorIdentity, typeLine,
+                imageUrl, newQuantity, categories, includedInDeck, matchedScryfallCard, power,
+                toughness, releasedAt, backImageUrl, layout);
+    }
+
+    /** The same card as a single copy in the deck, filed under the given category. */
+    public DeckCard asSingleCopyIn(String category) {
+        return new DeckCard(scryfallId, oracleId, name, manaValue, colors, colorIdentity, typeLine,
+                imageUrl, 1, List.of(category), true, matchedScryfallCard, power,
+                toughness, releasedAt, backImageUrl, layout);
+    }
+
     /** {@code true} when the card has a second face and should render a flip control. */
     public boolean isFlippable() {
         return backImageUrl != null && !backImageUrl.isBlank();
