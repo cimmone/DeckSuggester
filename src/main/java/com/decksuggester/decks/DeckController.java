@@ -30,12 +30,15 @@ public class DeckController {
     private final FolderService folderService;
     private final CurrentUserService currentUser;
     private final ImportProgressTracker importTracker;
+    private final BracketAnalysisService bracketAnalysisService;
 
     public DeckController(DeckRepository deckRepository, DeckImportService importService,
                           DeckEditService editService, DeckHistoryService historyService,
                           RecommendationService recommendationService,
                           FolderService folderService, CurrentUserService currentUser,
-                          ImportProgressTracker importTracker) {
+                          ImportProgressTracker importTracker,
+                          BracketAnalysisService bracketAnalysisService) {
+        this.bracketAnalysisService = bracketAnalysisService;
         this.deckRepository = deckRepository;
         this.importService = importService;
         this.editService = editService;
@@ -115,6 +118,29 @@ public class DeckController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{id}/bracket")
+    public Deck setBracket(@PathVariable String id, @RequestBody BracketRequest request) {
+        UserIdentity owner = currentUser.require();
+        Deck deck = deckRepository.findByIdAndOwnerIdAndLibraryId(
+                        id, owner.ownerId(), owner.libraryId())
+                .orElseThrow(() -> new DeckNotFoundException(id));
+        Integer bracket = request == null ? null : request.bracket();
+        if (bracket != null && (bracket < 1 || bracket > 5)) {
+            throw new InvalidRequestException("Bracket must be between 1 and 5");
+        }
+        deck.setBracket(bracket);
+        return deckRepository.save(deck);
+    }
+
+    @GetMapping("/{id}/bracket-analysis")
+    public BracketAnalysisService.BracketAnalysis bracketAnalysis(@PathVariable String id) {
+        UserIdentity owner = currentUser.require();
+        Deck deck = deckRepository.findByIdAndOwnerIdAndLibraryId(
+                        id, owner.ownerId(), owner.libraryId())
+                .orElseThrow(() -> new DeckNotFoundException(id));
+        return bracketAnalysisService.analyze(deck);
+    }
+
     @GetMapping("/{id}")
     public Deck deck(@PathVariable String id) {
         UserIdentity owner = currentUser.require();
@@ -184,6 +210,9 @@ public class DeckController {
     }
 
     public record MoveDeckFolderRequest(String folderId) {
+    }
+
+    public record BracketRequest(Integer bracket) {
     }
 
     public record DeckUpdateRequest(String name, String description) {

@@ -39,6 +39,9 @@ public class Deck {
     /** Optional {@link Folder} id the deck lives in; null means the library root. */
     private String folderRef;
 
+    /** The Commander Bracket (1-5) the owner chose for this deck; null until they choose one. */
+    private Integer bracket;
+
     public Deck() {
     }
 
@@ -167,6 +170,14 @@ public class Deck {
 
     public void setFolderRef(String folderRef) {
         this.folderRef = folderRef == null || folderRef.isBlank() ? null : folderRef;
+    }
+
+    public Integer getBracket() {
+        return bracket;
+    }
+
+    public void setBracket(Integer bracket) {
+        this.bracket = bracket;
     }
 
     public List<String> getColorIdentity() {

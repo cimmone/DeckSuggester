@@ -92,6 +92,23 @@ RUN mkdir -p /data/db \
     && mongod --dbpath /data/db --shutdown \
     && rm /app/data/variants.json
 
+# Scryfall's oracle tags, used by the deck bracket analysis. Only the tags the
+# app reads are imported, since the full file is about 19 MB across 4,600 tags.
+# Tag file names change daily, so the current location comes from the bulk data
+# index. Scryfall's API requires the User-Agent and Accept headers.
+RUN mkdir -p /app/data \
+    && curl -fsSL -A 'DeckSuggester/1.0' -H 'Accept: application/json' https://api.scryfall.com/bulk-data \
+        | jq -r '.data[] | select(.type == "oracle_tags") | .jsonl_download_uri' \
+        | xargs curl -fsSL -o /app/data/oracle-tags.jsonl.gz
+
+RUN mkdir -p /data/db \
+    && mongod --dbpath /data/db --bind_ip 127.0.0.1 --fork --logpath /var/log/mongod-import-oracle-tags.log \
+    && zcat /app/data/oracle-tags.jsonl.gz \
+        | jq -c 'select(.slug == "extra-turn" or .slug == "mass-land-denial")' \
+        | mongoimport --uri mongodb://localhost:27017/scryfall --collection oracle_tags \
+    && mongod --dbpath /data/db --shutdown \
+    && rm /app/data/oracle-tags.jsonl.gz
+
 # Now copy the actual source (Java and React) and build the executable jar,
 # using the dependencies already cached in GRADLE_USER_HOME and NPM_CONFIG_CACHE.
 COPY src ./src

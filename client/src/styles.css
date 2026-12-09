@@ -253,6 +253,40 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .signature-preview-item .placeholder { display: grid; place-items: center; height: 140px; border: 1px dashed #4d695f; border-radius: 8px; color: #aabbb3; font-size: 11px; text-align: center; padding: 6px; }
 .signature-preview-item small { color: #cdd8d2; font-size: 11px; }
 
+/* --- Commander bracket panel (deck editor) --------------------------------- */
+.deck-bracket { color: #174b38; font-style: normal; font-weight: 500; }
+.bracket-section { margin: 6px 0 28px; padding: 24px; border: 1px solid #d8d9cf; border-radius: 16px; background: #fbfaf5; box-shadow: 0 12px 35px rgba(35,51,43,.06); }
+.bracket-choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.bracket-choice { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border: 1px solid #d3d6ce; border-radius: 10px; color: #415048; background: transparent; cursor: pointer; }
+.bracket-choice strong { font: 500 20px Georgia, serif; }
+.bracket-choice span { font-size: 11px; }
+.bracket-choice:hover:not(:disabled) { border-color: #174b38; }
+.bracket-choice.selected { border-color: #174b38; color: white; background: #174b38; }
+.bracket-choice:disabled { cursor: progress; }
+.bracket-error { margin: 12px 0 0; color: #9d463a; font-size: 13px; }
+.bracket-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; margin-top: 20px; font-size: 13px; }
+.bracket-philosophy { margin: 0 0 14px; color: #415048; line-height: 1.5; }
+.bracket-limits { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 14px; }
+.bracket-limits dt { color: #758079; }
+.bracket-limits dd { margin: 0; }
+.bracket-guide a { color: #8f5f24; }
+.bracket-analysis .eyebrow { margin: 0; }
+.bracket-estimate { margin: 4px 0 12px; color: #1d3229; font: 500 19px Georgia, serif; }
+.bracket-notes { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.bracket-notes li { padding: 8px 10px; border-left: 3px solid; border-radius: 4px; line-height: 1.4; }
+.bracket-notes .conflict { border-color: #9d463a; color: #7d352b; background: #f8ebe6; }
+.bracket-notes .review { border-color: #a06d28; color: #6d4b1d; background: #f7f0e0; }
+.bracket-findings { display: grid; gap: 8px; margin: 0 0 12px; }
+.bracket-finding dt { color: #758079; }
+.bracket-finding dd { margin: 2px 0 0; color: #415048; line-height: 1.4; }
+.bracket-unavailable { margin: 0 0 12px; color: #7d352b; }
+.bracket-disclaimer { margin: 0; color: #89928d; font-size: 12px; line-height: 1.4; }
+@media (max-width: 520px) {
+  .bracket-choices { gap: 4px; }
+  .bracket-choice { padding: 8px 1px; }
+  .bracket-choice span { font-size: 9px; }
+}
+
 /* --- Signature card section (deck editor) ---------------------------------- */
 .signature-section { margin: 6px 0 28px; padding: 24px; border: 1px solid #d8d9cf; border-radius: 16px; background: #fbfaf5; box-shadow: 0 12px 35px rgba(35,51,43,.06); }
 .signature-cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }

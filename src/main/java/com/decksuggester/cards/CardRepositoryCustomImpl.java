@@ -6,10 +6,16 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOptions;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Repository
@@ -65,5 +71,27 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
                 Aggregation.newAggregation(stages)
                         .withOptions(AggregationOptions.builder().allowDiskUse(true).build()),
                 "cards", Card.class);
+    }
+
+    @Override
+    public Set<String> findGameChangerOracleIds(Collection<String> oracleIds) {
+        if (oracleIds.isEmpty()) {
+            return Set.of();
+        }
+        Query query = new Query(Criteria.where("oracle_id").in(oracleIds).and("game_changer").is(true));
+        return Set.copyOf(scryfallMongoTemplate.findDistinct(query, "oracle_id", "cards", String.class));
+    }
+
+    @Override
+    public Map<String, Set<String>> findOracleIdsByTag(Collection<String> slugs) {
+        Query query = new Query(Criteria.where("slug").in(slugs));
+        Map<String, Set<String>> oracleIdsBySlug = new HashMap<>();
+        for (Document tag : scryfallMongoTemplate.find(query, Document.class, "oracle_tags")) {
+            Set<String> oracleIds = tag.getList("taggings", Document.class, List.of()).stream()
+                    .map(tagging -> tagging.getString("oracle_id"))
+                    .collect(Collectors.toSet());
+            oracleIdsBySlug.put(tag.getString("slug"), oracleIds);
+        }
+        return oracleIdsBySlug;
     }
 }

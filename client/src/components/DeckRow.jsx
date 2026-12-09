@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { API_BASE } from '../lib/api';
+import { bracketLabel } from '../lib/brackets';
 import { cardColors } from '../lib/cardFormatting';
 import { CardImage } from './CardImage';
 import { CardTable } from './CardTable';
@@ -74,6 +75,7 @@ export function DeckRow({ deck, folders, onDelete, onUpdate, onMoveToFolder }) {
                     : deck.source}</em>
                 )}
                 {signatures.length > 0 && <em className="deck-signature-hint"> · {signatures.length} signature</em>}
+                {bracketLabel(deck.bracket) && <em className="deck-bracket"> · {bracketLabel(deck.bracket)}</em>}
               </span>
             </>
           )}

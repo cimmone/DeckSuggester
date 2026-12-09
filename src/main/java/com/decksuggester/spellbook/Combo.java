@@ -29,6 +29,7 @@ public class Combo {
     private Prices prices;
     private ComboLegalities legalities;
     private Integer popularity;
+    private String bracketTag;
 
     public Combo() {
     }
@@ -66,6 +67,11 @@ public class Combo {
     /** Commander Spellbook popularity score; higher is more popular. */
     public Integer getPopularity() {
         return popularity;
+    }
+
+    /** Commander Spellbook's power rating: R, S, P, O, C, E or B (Ruthless to Exhibition, or Banned). */
+    public String getBracketTag() {
+        return bracketTag;
     }
 
     /** The cards required by this combo, flattened from {@link #getUses()} with each piece's required quantity. */

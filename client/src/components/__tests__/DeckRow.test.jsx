@@ -22,6 +22,14 @@ describe('DeckRow', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
+  it('shows the chosen bracket and nothing when none is chosen', () => {
+    const { rerender } = render(<DeckRow deck={{ ...deck, bracket: 3 }} />);
+    expect(screen.getByText(/Bracket 3: Upgraded/)).toBeInTheDocument();
+
+    rerender(<DeckRow deck={{ ...deck, bracket: null }} />);
+    expect(screen.queryByText(/Bracket/)).not.toBeInTheDocument();
+  });
+
   it('shows the source as plain text when the deck has no source URL', () => {
     render(<DeckRow deck={{ ...deck, source: 'manual', sourceUrl: null }} />);
     expect(screen.getByText(/manual/)).toBeInTheDocument();

@@ -25,6 +25,11 @@ public final class TestCombos {
         return combo;
     }
 
+    public static Combo withBracketTag(Combo combo, String bracketTag) {
+        set(combo, "bracketTag", bracketTag);
+        return combo;
+    }
+
     public static Combo.Use use(String name, String oracleId, String typeLine) {
         return new Combo.Use(new Combo.Card(1L, name, oracleId, typeLine, null), 1);
     }

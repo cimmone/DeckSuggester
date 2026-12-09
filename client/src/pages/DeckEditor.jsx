@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddCardBox } from '../components/AddCardBox';
 import { AppFooter } from '../components/AppFooter';
+import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
@@ -141,6 +142,8 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
                 </div>
               </section>
             )}
+
+            <BracketPanel deck={deck} securedFetch={securedFetch} onDeckChange={setDeck} />
 
             <section className="editor-add">
               <p className="eyebrow">Add cards</p>

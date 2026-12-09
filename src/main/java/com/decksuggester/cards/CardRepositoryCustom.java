@@ -2,6 +2,8 @@ package com.decksuggester.cards;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Hand-written half of {@link CardRepository}, needed because the lookup groups server-side, which a derived query can't express. */
@@ -20,4 +22,13 @@ public interface CardRepositoryCustom {
      * so it is for building {@link CardNameIndex}. The caller must close the stream.
      */
     Stream<Card> streamOnePrintingPerName();
+
+    /** The given oracle ids that are on Wizards' Commander Game Changers list. */
+    Set<String> findGameChangerOracleIds(Collection<String> oracleIds);
+
+    /**
+     * The oracle ids carrying each Scryfall Tagger tag. A tag that has not been
+     * imported has no key in the result, unlike one that matches no cards.
+     */
+    Map<String, Set<String>> findOracleIdsByTag(Collection<String> slugs);
 }

@@ -1,9 +1,11 @@
 package com.decksuggester.spellbook;
 
+import org.bson.Document;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
+import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Repository;
 
@@ -55,6 +57,22 @@ class ComboRepositoryCustomImpl implements ComboRepositoryCustom {
         return spellbookMongoTemplate
                 .aggregate(Aggregation.newAggregation(stages), "variants", Combo.class)
                 .getMappedResults();
+    }
+
+    @Override
+    public List<Combo> findTwoCardCombos(Collection<String> oracleIds) {
+        if (oracleIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> ids = List.copyOf(oracleIds);
+        Document filter = new Document("uses.card.oracleId", new Document("$in", ids))
+                .append("uses", new Document("$size", 2)
+                        .append("$not", new Document("$elemMatch",
+                                new Document("card.oracleId", new Document("$nin", ids)))))
+                .append("requires.0", new Document("$exists", false));
+        Document fields = new Document("uses.card.oracleId", 1).append("uses.card.name", 1)
+                .append("uses.quantity", 1).append("bracketTag", 1);
+        return spellbookMongoTemplate.find(new BasicQuery(filter, fields), Combo.class);
     }
 
     private List<AggregationOperation> identityAndLegalityStages(String identityRegex, String format) {
