@@ -5,6 +5,7 @@ import {
   creaturePower, creatureToughness, formatManaValue, releaseDate,
 } from '../lib/cardFormatting';
 import { API_BASE } from '../lib/api';
+import { CardImage } from './CardImage';
 
 /** Renders a deck's signature card: image, key metadata, and a flip control for double-faced cards. */
 export function SignatureCard({ card }) {
@@ -26,14 +27,14 @@ export function SignatureCard({ card }) {
       <div className={`signature-image ${canFlip ? 'flippable' : ''} ${flipped ? 'flipped' : ''}`}>
         <div className="signature-face signature-front">
           {frontSrc ? (
-            <img src={frontSrc} alt={card.name} loading="lazy" />
+            <CardImage src={frontSrc} alt={card.name} />
           ) : (
             <div className="signature-image placeholder">{card.name}</div>
           )}
         </div>
         {canFlip && (
           <div className="signature-face signature-back">
-            <img src={backSrc} alt={`${card.name} (back)`} loading="lazy" />
+            <CardImage src={backSrc} alt={`${card.name} (back)`} />
           </div>
         )}
         {canFlip && (

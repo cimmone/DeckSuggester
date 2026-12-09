@@ -103,8 +103,18 @@ select, .danger-button { border: 1px solid #ccd1ca; border-radius: 8px; padding:
    viewport) so the preview is always fully visible, even for rows right at
    the top of the page where a purely CSS-anchored preview would get cut off
    by the element above it or the top of the screen. */
-.card-preview { position: fixed; z-index: 30; width: 250px; padding: 7px; border-radius: 15px; background: #17251f; box-shadow: 0 18px 45px rgba(20,31,26,.35); pointer-events: none; }
-.card-preview img { display: block; width: 100%; border-radius: 10px; }
+.card-preview { position: fixed; z-index: 30; width: 250px; border-radius: 12px; box-shadow: 0 18px 45px rgba(20,31,26,.35); pointer-events: none; }
+.card-preview .card-image { border-radius: 12px; }
+/* Holds the card's shape while its image loads, so nothing resizes or jumps. */
+.card-image { --skeleton-base: #e4e3da; --skeleton-shine: rgba(255,255,255,.55); position: relative; display: block; width: 100%; aspect-ratio: 63 / 88; border-radius: 10px; }
+.card-image::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, var(--skeleton-shine) 50%, transparent 70%) 0 0 / 200% 100%, var(--skeleton-base); animation: card-image-shimmer 1.4s linear infinite; transition: opacity .25s ease; }
+.card-image img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity .25s ease; }
+.card-image.is-loaded::before { opacity: 0; animation: none; }
+.card-image.is-loaded img { opacity: 1; }
+.card-image.is-error { display: grid; place-items: center; padding: 10px; border: 1px dashed #c3c4ba; background: #f4f3ec; color: #6f7b74; font-size: 12px; text-align: center; }
+.card-image.is-error::before { content: none; }
+@keyframes card-image-shimmer { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .card-image::before { animation: none; } .card-image::before, .card-image img { transition: none; } }
 .empty-state { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px dashed #c6cbc3; border-radius: 13px; color: #8c9690; }.empty-state strong { color: #526159; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
 footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-align: center; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
 
@@ -194,7 +204,6 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .recommendation-summary span { color: #55605a; font-size: 13px; }
 .recommendation-card { display: flex; gap: 16px; padding: 10px 0; }
 .recommendation-image { position: relative; width: 150px; flex-shrink: 0; }
-.recommendation-image img { width: 100%; border-radius: 9px; display: block; }
 .recommendation-image.placeholder { display: grid; place-items: center; height: 210px; border: 1px dashed #c3c4ba; border-radius: 9px; color: #8b968e; font-size: 12px; text-align: center; padding: 8px; }
 .add-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; background: rgba(23,63,49,.55); color: #fff; display: grid; place-items: center; font-size: 34px; line-height: 1; pointer-events: none; }
 .recommendation-detail { flex: 1; }
@@ -240,7 +249,7 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .signature-preview strong { display: block; color: #f0d99f; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
 .signature-preview-grid { display: grid; gap: 12px; }
 .signature-preview-item { display: grid; gap: 6px; }
-.signature-preview-item img { width: 100%; border-radius: 8px; display: block; }
+.signature-preview-item .card-image { --skeleton-base: #2a3b33; --skeleton-shine: rgba(255,255,255,.1); border-radius: 8px; }
 .signature-preview-item .placeholder { display: grid; place-items: center; height: 140px; border: 1px dashed #4d695f; border-radius: 8px; color: #aabbb3; font-size: 11px; text-align: center; padding: 6px; }
 .signature-preview-item small { color: #cdd8d2; font-size: 11px; }
 
@@ -249,7 +258,8 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .signature-cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .signature-card { display: grid; grid-template-columns: 200px 1fr; gap: 22px; align-items: start; }
 .signature-image { position: relative; width: 200px; perspective: 1200px; }
-.signature-image img { width: 100%; border-radius: 12px; display: block; box-shadow: 0 14px 30px rgba(15,25,20,.25); }
+.signature-image .card-image { border-radius: 12px; }
+.signature-image img { box-shadow: 0 14px 30px rgba(15,25,20,.25); }
 .signature-image.placeholder { display: grid; place-items: center; height: 280px; border: 1px dashed #c3c4ba; border-radius: 12px; color: #8b968e; font-size: 12px; text-align: center; padding: 10px; }
 .signature-face { backface-visibility: hidden; transition: transform .6s cubic-bezier(.4,.2,.2,1); transform-style: preserve-3d; }
 .signature-front { position: relative; }
@@ -272,7 +282,8 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .recommendation-filters input { accent-color: #174b38; }
 .recommendation-explanation { margin: 0 0 12px; padding: 12px 14px; border-left: 3px solid #d7af62; background: #f5f1e6; color: #55605a; font-size: 13px; line-height: 1.5; border-radius: 0 8px 8px 0; }
 .recommendation-image { border: 0; padding: 0; background: transparent; cursor: pointer; position: relative; width: 150px; flex-shrink: 0; display: block; }
-.recommendation-image img { width: 100%; border-radius: 9px; display: block; transition: transform .15s ease, box-shadow .15s ease; }
+.recommendation-image .card-image { border-radius: 9px; }
+.recommendation-image .card-image img { transition: opacity .25s ease, transform .15s ease, box-shadow .15s ease; }
 .recommendation-image:hover img { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,25,20,.25); }
 .recommendation-image .placeholder { display: grid; place-items: center; height: 210px; border: 1px dashed #c3c4ba; border-radius: 9px; color: #8b968e; font-size: 12px; text-align: center; padding: 8px; }
 .recommendation-image .add-overlay { width: 40px; height: 40px; font-size: 20px; }

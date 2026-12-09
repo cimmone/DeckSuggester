@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { API_BASE } from '../lib/api';
 import { creaturePower, creatureToughness, formatManaValue, releaseDate } from '../lib/cardFormatting';
 import { sortCards } from '../lib/sorting';
+import { CardImage } from './CardImage';
 
 const CARD_PREVIEW_WIDTH = 250;
 const CARD_PREVIEW_ASPECT_RATIO = 88 / 63; // Standard Magic card height:width ratio
@@ -49,8 +50,8 @@ function CardName({ card }) {
       {previewStyle && (
         <span className="card-preview" role="tooltip"
           style={{ top: `${previewStyle.top}px`, left: `${previewStyle.left}px` }}>
-          <img src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`}
-            alt={card.name} loading="lazy" />
+          <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`}
+            alt={card.name} />
         </span>
       )}
     </span>

@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { API_BASE } from '../lib/api';
 import { cardId, groupRecommendations } from '../lib/recommendationGroups';
+import { CardImage } from './CardImage';
 
 const FILTERS = [
   { value: 'owned', label: 'Already in deck' },
@@ -139,10 +140,10 @@ function RecommendationHeader({ rec }) {
   );
 }
 
-function CardImage({ card }) {
+function RecommendationCardImage({ card }) {
   return card.scryfallId ? (
-    <img src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`}
-      alt={card.name} loading="lazy" />
+    <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`}
+      alt={card.name} />
   ) : (
     <span className="placeholder">{card.name}</span>
   );
@@ -155,7 +156,7 @@ function CardRow({ card, adding, onAdd }) {
         title={`Add ${card.name} to the deck`}
         disabled={adding === cardId(card)}
         onClick={() => onAdd(card)}>
-        <CardImage card={card} />
+        <RecommendationCardImage card={card} />
         <span className="add-overlay" aria-hidden="true">
           <FontAwesomeIcon icon={faPlus} />
         </span>
