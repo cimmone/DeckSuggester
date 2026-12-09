@@ -35,9 +35,15 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
     private static final List<String> SPECIAL_SET_TYPES =
             List.of("box", "funny", "masterpiece", "memorabilia", "promo");
 
-    // English first, then regular paper printings, then the newest.
-    private static final Document PREFERENCE_ORDER = new Document("nonEnglish", 1)
+    // Playable first, then English, then regular paper printings, then the newest.
+    private static final Document PREFERENCE_ORDER = new Document("nonPlayable", 1).append("nonEnglish", 1)
             .append("specialPrinting", 1).append("released_at", -1).append("id", 1);
+
+    // Filtering each printing by layout keeps a real printing of a name that also
+    // has a token or art card, such as the many creatures with a matching token.
+    private static final List<String> NON_PLAYABLE = Document.parse(
+            "{ layouts: " + CardRepository.NON_PLAYABLE_LAYOUTS + " }").getList("layouts", String.class);
+    private static final Document PLAYABLE = new Document("layout", new Document("$nin", NON_PLAYABLE));
 
     // Must match the card name index, or Mongo can't use it.
     private static final Collation NAME_COLLATION = Collation.parse("{ locale: 'en', strength: 2 }");
@@ -71,7 +77,7 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
                 .append("id", 1).append("name", 1).append("type_line", 1)
                 .append("image_uris.normal", 1).append("card_faces.image_uris.normal", 1);
         return scryfallMongoTemplate.aggregateStream(
-                Aggregation.newAggregation(onePrintingPerName(null, fields))
+                Aggregation.newAggregation(onePrintingPerName(PLAYABLE, fields))
                         .withOptions(AggregationOptions.builder().allowDiskUse(true).build()),
                 "cards", Card.class);
     }
@@ -91,7 +97,11 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
 
     @Override
     public List<Card> findPrintings(String name) {
-        Document match = new Document("name", name);
+        List<Card> printings = printingsMatching(new Document("name", name).append("layout", PLAYABLE.get("layout")));
+        return printings.isEmpty() ? printingsMatching(new Document("name", name)) : printings;
+    }
+
+    private List<Card> printingsMatching(Document match) {
         Document fields = new Document("id", 1).append("name", 1).append("lang", 1).append("set", 1)
                 .append("set_name", 1).append("collector_number", 1);
         List<AggregationOperation> stages = List.of(
@@ -124,6 +134,8 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
     private static Document withPreferenceFields(Document fields) {
         return new Document(fields)
                 .append("released_at", 1)
+                .append("nonPlayable", new Document("$cond",
+                        List.of(new Document("$in", List.of("$layout", NON_PLAYABLE)), 1, 0)))
                 .append("nonEnglish", new Document("$cond",
                         List.of(new Document("$eq", List.of("$lang", "en")), 0, 1)))
                 .append("specialPrinting", new Document("$cond", List.of(

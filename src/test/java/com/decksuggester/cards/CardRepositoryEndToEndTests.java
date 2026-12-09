@@ -7,12 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -114,6 +116,70 @@ class CardRepositoryEndToEndTests {
         assertEquals("English Set", first.getSetName());
         assertEquals("12", first.getCollectorNumber());
         assertTrue(cardRepository.findPrintings("Printing Unknown").isEmpty());
+    }
+
+    @Test
+    void playablePrintingsOutrankNonPlayableOnesWithTheSameName() {
+        scryfallMongoTemplate.insert(List.of(
+                printing("temmet-token", "Rank Temmet", "en", "2026-01-01").append("layout", "token")
+                        .append("set_type", "token"),
+                printing("temmet-foreign", "Rank Temmet", "ja", "2015-01-01").append("layout", "normal"),
+                printing("temmet-real", "Rank Temmet", "en", "2017-01-01").append("layout", "normal"),
+                printing("only-token", "Rank Only Token", "en", "2026-01-01").append("layout", "token"),
+                printing("only-token-2", "Rank Only Token", "en", "2020-01-01").append("layout", "token"),
+                printing("mostly-token", "Rank Foreign Real", "en", "2026-01-01").append("layout", "token"),
+                printing("foreign-real", "Rank Foreign Real", "ja", "2015-01-01").append("layout", "normal")), "cards");
+
+        assertEquals("temmet-real", cardRepository.findPreferredPrinting("Rank Temmet").orElseThrow().getScryfallId());
+        assertEquals("foreign-real", cardRepository.findPreferredPrinting("Rank Foreign Real").orElseThrow().getScryfallId());
+        assertEquals("only-token", cardRepository.findPreferredPrinting("Rank Only Token").orElseThrow().getScryfallId());
+
+        assertEquals(List.of("temmet-real", "temmet-foreign"),
+                cardRepository.findPrintings("Rank Temmet").stream().map(Card::getScryfallId).toList());
+        assertEquals(List.of("only-token", "only-token-2"),
+                cardRepository.findPrintings("Rank Only Token").stream().map(Card::getScryfallId).toList());
+    }
+
+    private void insertSearchFixtures() {
+        scryfallMongoTemplate.insert(Stream.of("flip", "transform", "modal_dfc", "adventure", "split", "meld")
+                .map(layout -> printing("search-" + layout, "Filter Test " + layout + " // Other Side", "en", "2020-01-01")
+                        .append("layout", layout))
+                .toList(), "cards");
+        scryfallMongoTemplate.insert(List.of(
+                printing("search-art", "Filter Test Art // Filter Test Art", "en", "2020-01-01")
+                        .append("layout", "art_series").append("type_line", "Card // Card"),
+                printing("search-dfc-token", "Filter Test Token // Wanted!", "en", "2020-01-01")
+                        .append("layout", "double_faced_token").append("type_line", "Card // Card"),
+                printing("search-token", "Filter Test Beast", "en", "2020-01-01").append("layout", "token"),
+                printing("search-emblem", "Filter Test Emblem", "en", "2020-01-01").append("layout", "emblem"),
+                printing("search-plane", "Filter Test Plane", "en", "2020-01-01").append("layout", "planar"),
+                printing("search-scheme", "Filter Test Scheme", "en", "2020-01-01").append("layout", "scheme"),
+                printing("search-vanguard", "Filter Test Vanguard", "en", "2020-01-01").append("layout", "vanguard"),
+                printing("search-front", "Filter Test Front", "en", "2020-01-01").append("layout", "front_card"),
+                printing("search-reversible", "Filter Test Reversible // Filter Test Reversible", "en", "2020-01-01")
+                        .append("layout", "reversible_card"),
+                printing("search-both-art", "Filter Test Both", "en", "2026-01-01").append("layout", "art_series"),
+                printing("search-both-real", "Filter Test Both", "en", "2020-01-01").append("layout", "normal")), "cards");
+    }
+
+    private static final Set<String> EXPECTED_SEARCH_IDS = Set.of("search-flip", "search-transform",
+            "search-modal_dfc", "search-adventure", "search-split", "search-meld", "search-reversible",
+            "search-both-real");
+
+    @Test
+    void searchLeavesOutNonPlayableCardsButKeepsFlipAndOtherMultiFacedCards() {
+        insertSearchFixtures();
+
+        Set<String> indexed;
+        try (Stream<Card> cards = cardRepository.streamOnePrintingPerName()) {
+            indexed = cards.filter(card -> card.getName().startsWith("Filter Test"))
+                    .map(Card::getScryfallId).collect(Collectors.toSet());
+        }
+        Set<String> fallback = cardRepository.searchByName("Filter Test", PageRequest.of(0, 60)).stream()
+                .map(Card::getScryfallId).collect(Collectors.toSet());
+
+        assertEquals(EXPECTED_SEARCH_IDS, indexed);
+        assertEquals(EXPECTED_SEARCH_IDS, fallback);
     }
 
     @Test
