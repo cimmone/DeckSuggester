@@ -85,6 +85,30 @@ class MoxfieldImportEndToEndTests {
         }
     }
 
+    @Test
+    void reimportingKeepsTheDecksFolderAndBracket() {
+        UserIdentity owner = new UserIdentity("reimport-owner", "reimport-owner", "reimport-library");
+        String url = "https://moxfield.com/decks/A63Mp5u1_UqaBpoMmJDXYg";
+        importService.importByUrl(url, owner);
+        Deck deck = deckRepository.findAllByOwnerIdAndLibraryId(owner.ownerId(), owner.libraryId())
+                .getFirst();
+        try {
+            deck.setFolderRef("folder-1");
+            deck.setBracket(3);
+            deckRepository.save(deck);
+
+            importService.importByUrl(url, owner);
+
+            List<Deck> decks = deckRepository.findAllByOwnerIdAndLibraryId(
+                    owner.ownerId(), owner.libraryId());
+            assertThat(decks).hasSize(1);
+            assertThat(decks.getFirst().getFolderRef()).isEqualTo("folder-1");
+            assertThat(decks.getFirst().getBracket()).isEqualTo(3);
+        } finally {
+            deckRepository.deleteAllByOwnerIdAndLibraryId(owner.ownerId(), owner.libraryId());
+        }
+    }
+
     private static String deckIdFor(UserIdentity owner, DeckImportService.ImportResult result) {
         // The deterministic deck id is owner + the stable moxfield external id.
         return Deck.deckId(owner.ownerId(),

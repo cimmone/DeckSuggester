@@ -152,7 +152,7 @@ public class DeckImportService {
                 .map(parsed -> toArchidektDeck(owner, parsed, rootFolderId, rootFolderName,
                         importedAt, lookups))
                 .toList();
-        keepChosenBrackets(decks);
+        keepOwnerChoices(decks);
         deckRepository.saveAll(decks);
         historyService.recordImports(owner, decks);
 
@@ -184,7 +184,7 @@ public class DeckImportService {
         CardLookups lookups = loadScryfallCards(List.of(parsed));
         Instant importedAt = Instant.now();
         Deck deckEntity = toMoxfieldDeck(owner, parsed, importedAt, lookups);
-        keepChosenBrackets(List.of(deckEntity));
+        keepOwnerChoices(List.of(deckEntity));
         deckRepository.save(deckEntity);
         historyService.record(owner, deckEntity, DeckHistory.Action.IMPORT, null, null,
                 deckEntity.getCards().size());
@@ -399,12 +399,14 @@ public class DeckImportService {
         return new CardLookups(byScryfallId, byOracleId);
     }
 
-    /** Re-importing replaces a deck's document, so carry over the bracket its owner chose. */
-    private void keepChosenBrackets(List<Deck> decks) {
+    /** Re-importing replaces a deck's document, so carry over the bracket and folder its owner chose. */
+    private void keepOwnerChoices(List<Deck> decks) {
         Map<String, Deck> byId = new HashMap<>();
         decks.forEach(deck -> byId.put(deck.getId(), deck));
         for (Deck existing : deckRepository.findAllById(byId.keySet())) {
-            byId.get(existing.getId()).setBracket(existing.getBracket());
+            Deck imported = byId.get(existing.getId());
+            imported.setBracket(existing.getBracket());
+            imported.setFolderRef(existing.getFolderRef());
         }
     }
 

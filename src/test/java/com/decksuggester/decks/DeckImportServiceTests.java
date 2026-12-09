@@ -31,7 +31,7 @@ class DeckImportServiceTests {
             archidekt, moxfield, cardRepository, deckRepository, historyService);
 
     @Test
-    void reimportingADeckKeepsItsChosenBracket() throws Exception {
+    void reimportingADeckKeepsItsChosenBracketAndFolder() throws Exception {
         when(archidekt.fetchFolder(95630)).thenReturn(objectMapper.readTree("""
                 {"pageProps":{"redux":{"folders":{"rootFolder":{
                   "id":95630,"name":"Home","subfolders":[],
@@ -46,6 +46,7 @@ class DeckImportServiceTests {
         org.springframework.test.util.ReflectionTestUtils.setField(existing, "id",
                 Deck.deckId("alice-id", 26251734L));
         existing.setBracket(3);
+        existing.setFolderRef("folder-1");
         when(deckRepository.findAllById(any())).thenReturn(List.of(existing));
 
         service.importByUrl("https://archidekt.com/folders/95630", owner, new ImportProgress());
@@ -53,6 +54,7 @@ class DeckImportServiceTests {
         ArgumentCaptor<List<Deck>> saved = ArgumentCaptor.captor();
         verify(deckRepository).saveAll(saved.capture());
         assertThat(saved.getValue().getFirst().getBracket()).isEqualTo(3);
+        assertThat(saved.getValue().getFirst().getFolderRef()).isEqualTo("folder-1");
     }
 
     @Test
