@@ -5,7 +5,7 @@ import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
-import { SignatureCard } from '../components/SignatureCard';
+import { SignatureCards } from '../components/SignatureCards';
 import { Toasts } from '../components/Toasts';
 import { API_BASE, createSecuredFetch } from '../lib/api';
 import { navigate } from '../lib/router';
@@ -132,18 +132,17 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
               </div>
             </section>
 
-            {signatureCards.length > 0 && (
-              <section className="signature-section">
-                <div className="library-heading">
-                  <div><p className="eyebrow">Commander</p><h2>Signature cards</h2></div>
-                </div>
-                <div className="signature-cards">
-                  {signatureCards.map((card) => <SignatureCard key={card.scryfallId || card.name} card={card} />)}
-                </div>
-              </section>
-            )}
-
-            <BracketPanel deck={deck} securedFetch={securedFetch} onDeckChange={setDeck} />
+            <div className="deck-overview">
+              {signatureCards.length > 0 && (
+                <section className="signature-section">
+                  <div className="library-heading">
+                    <div><p className="eyebrow">Commander</p><h2>Signature cards</h2></div>
+                  </div>
+                  <SignatureCards cards={signatureCards} />
+                </section>
+              )}
+              <BracketPanel deck={deck} securedFetch={securedFetch} onDeckChange={setDeck} />
+            </div>
 
             <section className="editor-add">
               <p className="eyebrow">Add cards</p>

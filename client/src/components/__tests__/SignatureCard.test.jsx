@@ -3,17 +3,16 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { SignatureCard } from '../SignatureCard';
 
 describe('SignatureCard', () => {
-  it('renders the commander metadata next to the image', () => {
+  it('shows only the card image, because the card already shows its details', () => {
     const card = {
       scryfallId: 'abc', name: 'Atraxa, Praetors\' Voice',
       typeLine: 'Legendary Creature — Phyrexian Angel', manaValue: 4,
       power: '4', toughness: '4', releasedAt: '2016-11-04',
     };
     render(<SignatureCard card={card} />);
-    expect(screen.getByText("Atraxa, Praetors' Voice")).toBeInTheDocument();
-    expect(screen.getByText('Legendary Creature — Phyrexian Angel')).toBeInTheDocument();
-    expect(screen.getAllByText('4')).toHaveLength(3);
-    expect(screen.getByText('2016-11-04')).toBeInTheDocument();
+    expect(screen.getByAltText("Atraxa, Praetors' Voice")).toBeInTheDocument();
+    expect(screen.queryByText('Legendary Creature — Phyrexian Angel')).toBeNull();
+    expect(screen.queryByText('2016-11-04')).toBeNull();
   });
 
   it('shows a rotation control for double-faced cards that flips on click', () => {
