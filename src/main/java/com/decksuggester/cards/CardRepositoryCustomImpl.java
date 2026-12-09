@@ -5,10 +5,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOptions;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Repository
 class CardRepositoryCustomImpl implements CardRepositoryCustom {
@@ -42,5 +44,26 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
         return scryfallMongoTemplate
                 .aggregate(Aggregation.newAggregation(stages), "cards", Card.class)
                 .getMappedResults();
+    }
+
+    @Override
+    public Stream<Card> streamOnePrintingPerName() {
+        List<AggregationOperation> stages = List.of(
+                context -> new Document("$project", new Document()
+                        .append("id", 1).append("name", 1).append("type_line", 1)
+                        .append("released_at", 1).append("image_uris.normal", 1)
+                        .append("card_faces.image_uris.normal", 1)
+                        .append("nonEnglish", new Document("$cond",
+                                List.of(new Document("$eq", List.of("$lang", "en")), 0, 1)))),
+                context -> new Document("$group", new Document("_id", "$name")
+                        .append("card", new Document("$top", new Document()
+                                .append("sortBy", new Document("nonEnglish", 1)
+                                        .append("released_at", -1).append("id", 1))
+                                .append("output", "$$ROOT")))),
+                context -> new Document("$replaceRoot", new Document("newRoot", "$card")));
+        return scryfallMongoTemplate.aggregateStream(
+                Aggregation.newAggregation(stages)
+                        .withOptions(AggregationOptions.builder().allowDiskUse(true).build()),
+                "cards", Card.class);
     }
 }

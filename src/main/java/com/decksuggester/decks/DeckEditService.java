@@ -3,6 +3,7 @@ package com.decksuggester.decks;
 import com.decksuggester.InvalidRequestException;
 import com.decksuggester.auth.UserIdentity;
 import com.decksuggester.cards.Card;
+import com.decksuggester.cards.CardNameIndex;
 import com.decksuggester.cards.CardRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -22,14 +23,18 @@ import java.util.regex.Pattern;
 @Service
 public class DeckEditService {
 
+    private static final int MAX_SUGGESTIONS = 10;
+
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
+    private final CardNameIndex cardNameIndex;
     private final DeckHistoryService historyService;
 
     public DeckEditService(DeckRepository deckRepository, CardRepository cardRepository,
-                           DeckHistoryService historyService) {
+                           CardNameIndex cardNameIndex, DeckHistoryService historyService) {
         this.deckRepository = deckRepository;
         this.cardRepository = cardRepository;
+        this.cardNameIndex = cardNameIndex;
         this.historyService = historyService;
     }
 
@@ -37,6 +42,16 @@ public class DeckEditService {
         if (query == null || query.trim().length() < 2) {
             return List.of();
         }
+        return cardNameIndex.search(query, MAX_SUGGESTIONS)
+                .map(matches -> matches.stream()
+                        .map(match -> new CardSuggestion(match.scryfallId(), match.name(),
+                                match.typeLine(), match.imageUrl()))
+                        .toList())
+                .orElseGet(() -> searchCardsInDatabase(query));
+    }
+
+    /** Much slower than {@link CardNameIndex}, so it is only used until the index has loaded. */
+    private List<CardSuggestion> searchCardsInDatabase(String query) {
         // Build a case-insensitive regex where every whitespace-separated token
         // must appear somewhere in the name (in any order), matched at a word
         // boundary. This supports partial matches at space breaks without being
@@ -50,7 +65,7 @@ public class DeckEditService {
             byName.putIfAbsent(normalizeName(card.getName()),
                     new CardSuggestion(card.getScryfallId(), card.getName(),
                             card.getTypeLine(), card.getImageUrl()));
-            if (byName.size() >= 10) {
+            if (byName.size() >= MAX_SUGGESTIONS) {
                 break;
             }
         }

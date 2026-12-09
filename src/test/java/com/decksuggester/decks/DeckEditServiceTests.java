@@ -2,12 +2,16 @@ package com.decksuggester.decks;
 
 import com.decksuggester.InvalidRequestException;
 import com.decksuggester.auth.UserIdentity;
+import com.decksuggester.cards.Card;
+import com.decksuggester.cards.CardNameIndex;
 import com.decksuggester.cards.CardRepository;
+import com.decksuggester.testsupport.TestCards;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -16,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,9 +28,10 @@ class DeckEditServiceTests {
 
     private final DeckRepository deckRepository = mock(DeckRepository.class);
     private final CardRepository cardRepository = mock(CardRepository.class);
+    private final CardNameIndex cardNameIndex = mock(CardNameIndex.class);
     private final DeckHistoryService historyService = mock(DeckHistoryService.class);
     private final DeckEditService service =
-            new DeckEditService(deckRepository, cardRepository, historyService);
+            new DeckEditService(deckRepository, cardRepository, cardNameIndex, historyService);
     private final UserIdentity alice = new UserIdentity("alice", "alice", "alice-lib");
 
     private Deck deck(DeckCard... cards) {
@@ -80,6 +86,30 @@ class DeckEditServiceTests {
     @Test
     void searchRequiresAtLeastTwoCharacters() {
         assertThat(service.searchCards("a")).isEmpty();
+    }
+
+    @Test
+    void searchUsesTheNameIndexWithoutQueryingTheDatabase() {
+        when(cardNameIndex.search("soup", 10)).thenReturn(Optional.of(List.of(
+                new CardNameIndex.Entry("s1", "Hot Soup", "Artifact — Equipment", "https://img/1",
+                        "hot soup"))));
+
+        assertThat(service.searchCards("soup")).containsExactly(new DeckEditService.CardSuggestion(
+                "s1", "Hot Soup", "Artifact — Equipment", "https://img/1"));
+        verify(cardRepository, never()).searchByName(any(), any());
+    }
+
+    @Test
+    void searchFallsBackToTheDatabaseUntilTheNameIndexIsAvailable() {
+        when(cardNameIndex.search("soup", 10)).thenReturn(Optional.empty());
+        Card printing = TestCards.card("s1", "o1", "Hot Soup", 1.0, "Artifact — Equipment",
+                List.of(), List.of(), null, null, null, Map.of(), "https://img/1");
+        Card otherPrinting = TestCards.card("s2", "o1", "Hot Soup", 1.0, "Artifact — Equipment",
+                List.of(), List.of(), null, null, null, Map.of(), "https://img/2");
+        when(cardRepository.searchByName(any(), any())).thenReturn(List.of(printing, otherPrinting));
+
+        assertThat(service.searchCards("soup")).containsExactly(new DeckEditService.CardSuggestion(
+                "s1", "Hot Soup", "Artifact — Equipment", "https://img/1"));
     }
 
     @Test
