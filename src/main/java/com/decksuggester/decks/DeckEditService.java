@@ -152,6 +152,73 @@ public class DeckEditService {
         return saved;
     }
 
+    /** Swaps a card in the deck or its signature cards for another printing of the same card. */
+    public Deck changePrinting(UserIdentity owner, String deckId, String currentScryfallId,
+                               String printingScryfallId) {
+        Deck deck = requireDeck(owner, deckId);
+        if (currentScryfallId == null || printingScryfallId == null) {
+            throw new InvalidRequestException("A card and a printing are required");
+        }
+        Card printing = cardRepository.findFirstByScryfallId(printingScryfallId)
+                .orElseThrow(() -> new InvalidRequestException("That printing could not be found"));
+        List<DeckCard> signatureCards = new ArrayList<>(deck.getSignatureCards());
+        List<DeckCard> cards = new ArrayList<>(deck.getCards());
+        int signatureIndex = indexOfPrinting(signatureCards, currentScryfallId);
+        int cardIndex = indexOfPrinting(cards, currentScryfallId);
+        DeckCard existing;
+        if (signatureIndex >= 0) {
+            existing = signatureCards.get(signatureIndex);
+        } else if (cardIndex >= 0) {
+            existing = cards.get(cardIndex);
+        } else {
+            throw new InvalidRequestException("That card is not in the deck");
+        }
+        if (!existing.name().equalsIgnoreCase(printing.getName())) {
+            throw new InvalidRequestException("That is a printing of a different card");
+        }
+        if (currentScryfallId.equals(printingScryfallId)) {
+            return deck;
+        }
+        if (signatureIndex >= 0) {
+            signatureCards.set(signatureIndex, withPrinting(existing, printing, existing.quantity()));
+            deck.setSignatureCards(signatureCards);
+        } else {
+            // A row that already has this printing absorbs the changed one, so it isn't listed twice.
+            int sameIndex = indexOfPrinting(cards, printingScryfallId);
+            if (sameIndex >= 0 && cards.get(sameIndex).includedInDeck() == existing.includedInDeck()) {
+                DeckCard same = cards.get(sameIndex);
+                cards.set(sameIndex, withQuantity(same, same.quantity() + existing.quantity(),
+                        same.includedInDeck()));
+                cards.remove(cardIndex);
+            } else {
+                cards.set(cardIndex, withPrinting(existing, printing, existing.quantity()));
+            }
+            deck.setCards(cards);
+        }
+        Deck saved = deckRepository.save(deck);
+        historyService.record(owner, saved, DeckHistory.Action.CHANGE_PRINTING, existing.name(),
+                printingScryfallId, existing.quantity());
+        return saved;
+    }
+
+    private static int indexOfPrinting(List<DeckCard> cards, String scryfallId) {
+        for (int i = 0; i < cards.size(); i++) {
+            if (scryfallId.equals(cards.get(i).scryfallId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static DeckCard withPrinting(DeckCard card, Card printing, int quantity) {
+        return new DeckCard(printing.getScryfallId(), printing.getOracleId(), printing.getName(),
+                printing.getCmc() == null ? 0.0 : printing.getCmc(),
+                normalizeColors(printing.getColors()), normalizeColors(printing.getColorIdentity()),
+                printing.getTypeLine(), printing.getImageUrl(), quantity, card.categories(),
+                card.includedInDeck(), true, printing.getPower(), printing.getToughness(),
+                printing.getReleasedAt(), printing.getBackImageUrl(), printing.getLayout());
+    }
+
     private Deck requireDeck(UserIdentity owner, String deckId) {
         return deckRepository.findByIdAndOwnerIdAndLibraryId(
                         deckId, owner.ownerId(), owner.libraryId())

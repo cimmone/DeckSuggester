@@ -36,6 +36,13 @@ public interface CardRepositoryCustom {
         return findPreferredPrintings(List.of(name)).stream().findFirst();
     }
 
+    /**
+     * Every printing of a name, ignoring case, in the order of
+     * {@link #findPreferredPrintings}, with only the fields needed to tell the
+     * printings apart populated.
+     */
+    List<Card> findPrintings(String name);
+
     /** The given oracle ids that are on Wizards' Commander Game Changers list. */
     Set<String> findGameChangerOracleIds(Collection<String> oracleIds);
 

@@ -39,6 +39,17 @@ public class Card {
     @Field("released_at")
     private String releasedAt;
 
+    private String lang;
+
+    @Field("set")
+    private String setCode;
+
+    @Field("set_name")
+    private String setName;
+
+    @Field("collector_number")
+    private String collectorNumber;
+
     /** Scryfall layout string (e.g. {@code "transform"}, {@code "flip"}). */
     private String layout;
 
@@ -93,6 +104,22 @@ public class Card {
 
     public String getReleasedAt() {
         return releasedAt;
+    }
+
+    public String getLang() {
+        return lang;
+    }
+
+    public String getSetCode() {
+        return setCode;
+    }
+
+    public String getSetName() {
+        return setName;
+    }
+
+    public String getCollectorNumber() {
+        return collectorNumber;
     }
 
     public String getLayout() {

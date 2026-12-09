@@ -4,6 +4,7 @@ import { AppFooter } from '../components/AppFooter';
 import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
+import { PrintingPicker } from '../components/PrintingPicker';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
 import { SignatureCards } from '../components/SignatureCards';
 import { Toasts } from '../components/Toasts';
@@ -17,6 +18,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [showRecommendations, setShowRecommendations] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [printingCard, setPrintingCard] = useState(null);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
@@ -91,6 +93,25 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     }
   }, [mutateDeck, pushToast]);
 
+  async function choosePrinting(printing) {
+    const card = printingCard;
+    setPrintingCard(null);
+    if (printing.scryfallId === card.scryfallId) return;
+    try {
+      const response = await securedFetch(`${API_BASE}/decks/${encodeURIComponent(deckId)}/cards/printing`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentScryfallId: card.scryfallId, printingScryfallId: printing.scryfallId }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'The printing could not be changed.');
+      setDeck(body);
+      setHistoryKey((key) => key + 1);
+      pushToast(`Changed ${card.name} to ${printing.setName}.`, 'success');
+    } catch (error) {
+      pushToast(error.message);
+    }
+  }
+
   const signatureCards = deck?.signatureCards || [];
   const cardCount = (deck?.cards || [])
     .filter((card) => card.includedInDeck !== false)
@@ -138,7 +159,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
                   <div className="library-heading">
                     <div><p className="eyebrow">Commander</p><h2>Signature cards</h2></div>
                   </div>
-                  <SignatureCards cards={signatureCards} />
+                  <SignatureCards cards={signatureCards} onChoosePrinting={setPrintingCard} />
                 </section>
               )}
               <BracketPanel deck={deck} securedFetch={securedFetch} onDeckChange={setDeck} />
@@ -155,7 +176,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
               </div>
               <div className="card-list editor-card-list">
                 <CardTable cards={deck.cards || []} editable
-                  onAddCard={addCard} onRemove={removeCard} />
+                  onAddCard={addCard} onRemove={removeCard} onChoosePrinting={setPrintingCard} />
               </div>
             </section>
           </>
@@ -165,6 +186,10 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
       {showRecommendations && deck && (
         <RecommendationsDialog deck={deck} securedFetch={securedFetch}
           onAddCard={addCard} onClose={() => setShowRecommendations(false)} />
+      )}
+      {printingCard && (
+        <PrintingPicker card={printingCard} securedFetch={securedFetch}
+          onChoose={choosePrinting} onClose={() => setPrintingCard(null)} />
       )}
       {showHistory && (
         <DeckHistoryPanel securedFetch={securedFetch} refreshKey={historyKey}

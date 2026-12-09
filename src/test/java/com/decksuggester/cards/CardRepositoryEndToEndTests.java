@@ -95,6 +95,28 @@ class CardRepositoryEndToEndTests {
     }
 
     @Test
+    void findPrintingsListsEveryPrintingWithThePreferredFirst() {
+        scryfallMongoTemplate.insert(List.of(
+                printing("ladle-it", "Printing Ladle", "it", "2026-06-01").append("set", "ita")
+                        .append("set_name", "Italian Set").append("collector_number", "7"),
+                printing("ladle-promo", "Printing Ladle", "en", "2026-02-01").append("promo", true),
+                printing("ladle-en", "Printing Ladle", "en", "2015-01-01").append("set", "eng")
+                        .append("set_name", "English Set").append("collector_number", "12"),
+                printing("spoon-en", "Printing Spoon", "en", "2020-01-01")), "cards");
+
+        List<Card> printings = cardRepository.findPrintings("printing LADLE");
+
+        assertEquals(List.of("ladle-en", "ladle-promo", "ladle-it"),
+                printings.stream().map(Card::getScryfallId).toList());
+        Card first = printings.getFirst();
+        assertEquals("en", first.getLang());
+        assertEquals("eng", first.getSetCode());
+        assertEquals("English Set", first.getSetName());
+        assertEquals("12", first.getCollectorNumber());
+        assertTrue(cardRepository.findPrintings("Printing Unknown").isEmpty());
+    }
+
+    @Test
     void streamOnePrintingPerNamePrefersTheNewestEnglishPrinting() {
         scryfallMongoTemplate.insert(List.of(
                 new Document("id", "soup-it").append("name", "Index Test Soup").append("lang", "it")

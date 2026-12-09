@@ -175,6 +175,13 @@ public class DeckController {
     }
 
     /** Moves a deck into a folder, or to the library root when {@code folderId} is blank. */
+    @PutMapping("/{id}/cards/printing")
+    public Deck changePrinting(@PathVariable String id, @RequestBody ChangePrintingRequest request) {
+        return editService.changePrinting(currentUser.require(), id,
+                request == null ? null : request.currentScryfallId(),
+                request == null ? null : request.printingScryfallId());
+    }
+
     @PutMapping("/{id}/folder")
     public Deck moveDeckToFolder(@PathVariable String id,
                                  @RequestBody MoveDeckFolderRequest request) {
@@ -210,6 +217,9 @@ public class DeckController {
     }
 
     public record MoveDeckFolderRequest(String folderId) {
+    }
+
+    public record ChangePrintingRequest(String currentScryfallId, String printingScryfallId) {
     }
 
     public record BracketRequest(Integer bracket) {

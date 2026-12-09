@@ -4,6 +4,7 @@ import { API_BASE } from '../lib/api';
 const ACTION_LABELS = {
   ADD_CARD: 'Added',
   REMOVE_CARD: 'Removed',
+  CHANGE_PRINTING: 'Changed printing of',
   IMPORT: 'Imported',
   RENAME: 'Renamed',
   DELETE: 'Deleted',
@@ -11,7 +12,7 @@ const ACTION_LABELS = {
 
 function describe(entry) {
   const label = ACTION_LABELS[entry.action] || entry.action;
-  if (entry.action === 'ADD_CARD' || entry.action === 'REMOVE_CARD') {
+  if (entry.action === 'ADD_CARD' || entry.action === 'REMOVE_CARD' || entry.action === 'CHANGE_PRINTING') {
     return `${label} ${entry.cardName}`;
   }
   if (entry.action === 'IMPORT') return `${label} ${entry.deckName}`;

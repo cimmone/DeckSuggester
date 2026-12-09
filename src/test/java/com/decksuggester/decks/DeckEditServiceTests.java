@@ -112,6 +112,96 @@ class DeckEditServiceTests {
                 "s1", "Hot Soup", "Artifact — Equipment", "https://img/1"));
     }
 
+    private static Card printing(String scryfallId, String name) {
+        return TestCards.card(scryfallId, "o1", name, 1.0, "Artifact", List.of(), List.of(),
+                null, null, "2020-01-01", Map.of(), "https://img/" + scryfallId);
+    }
+
+    private static DeckCard deckCard(String scryfallId, String name, int quantity) {
+        return new DeckCard(scryfallId, "o1", name, 1.0, List.of(), List.of(), "Artifact", null,
+                quantity, List.of("Ramp"), true, true, null, null, null, null, null);
+    }
+
+    private void givenDeck(Deck deck) {
+        when(deckRepository.findByIdAndOwnerIdAndLibraryId(deck.getId(), "alice", "alice-lib"))
+                .thenReturn(Optional.of(deck));
+        when(deckRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test
+    void changingAPrintingKeepsQuantityAndCategoriesAndRecordsHistory() {
+        Deck deck = deck(deckCard("ja", "Sol Ring", 2));
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("en")).thenReturn(Optional.of(printing("en", "Sol Ring")));
+
+        Deck result = service.changePrinting(alice, deck.getId(), "ja", "en");
+
+        DeckCard card = result.getCards().getFirst();
+        assertThat(card.scryfallId()).isEqualTo("en");
+        assertThat(card.imageUrl()).isEqualTo("https://img/en");
+        assertThat(card.quantity()).isEqualTo(2);
+        assertThat(card.categories()).containsExactly("Ramp");
+        verify(historyService).record(eq(alice), any(), eq(DeckHistory.Action.CHANGE_PRINTING),
+                eq("Sol Ring"), eq("en"), eq(2));
+    }
+
+    @Test
+    void changingACommandersPrintingUpdatesTheSignatureCards() {
+        Deck deck = deck();
+        deck.setSignatureCards(List.of(deckCard("zhs", "Extus", 1)));
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("en")).thenReturn(Optional.of(printing("en", "Extus")));
+
+        Deck result = service.changePrinting(alice, deck.getId(), "zhs", "en");
+
+        assertThat(result.getSignatureCards()).extracting(DeckCard::scryfallId).containsExactly("en");
+    }
+
+    @Test
+    void changingToAPrintingAlreadyInTheDeckMergesTheRows() {
+        Deck deck = deck(deckCard("ja", "Sol Ring", 2), deckCard("en", "Sol Ring", 1));
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("en")).thenReturn(Optional.of(printing("en", "Sol Ring")));
+
+        Deck result = service.changePrinting(alice, deck.getId(), "ja", "en");
+
+        assertThat(result.getCards()).hasSize(1);
+        assertThat(result.getCards().getFirst().quantity()).isEqualTo(3);
+    }
+
+    @Test
+    void changingToADifferentCardIsRejected() {
+        Deck deck = deck(deckCard("ring", "Sol Ring", 1));
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("bolt"))
+                .thenReturn(Optional.of(printing("bolt", "Lightning Bolt")));
+
+        assertThatThrownBy(() -> service.changePrinting(alice, deck.getId(), "ring", "bolt"))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(deckRepository, never()).save(any());
+    }
+
+    @Test
+    void changingACardThatIsNotInTheDeckIsRejected() {
+        Deck deck = deck();
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("en")).thenReturn(Optional.of(printing("en", "Sol Ring")));
+
+        assertThatThrownBy(() -> service.changePrinting(alice, deck.getId(), "ja", "en"))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void choosingTheCurrentPrintingChangesNothing() {
+        Deck deck = deck(deckCard("en", "Sol Ring", 1));
+        givenDeck(deck);
+        when(cardRepository.findFirstByScryfallId("en")).thenReturn(Optional.of(printing("en", "Sol Ring")));
+
+        service.changePrinting(alice, deck.getId(), "en", "en");
+
+        verify(deckRepository, never()).save(any());
+    }
+
     @Test
     void addingACardThatIsNotAKnownScryfallCardIsRejected() {
         Deck deck = deck();

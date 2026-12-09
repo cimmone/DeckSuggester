@@ -37,7 +37,10 @@ export function SignatureCard({ card }) {
         <button type="button" className="flip-button"
           title={flipped ? 'Show front face' : 'Show back face'}
           aria-label={flipped ? 'Show front face' : 'Show back face'}
-          onClick={() => setFlipped((current) => !current)}>
+          onClick={(event) => {
+            event.stopPropagation();
+            setFlipped((current) => !current);
+          }}>
           <FontAwesomeIcon icon={faArrowsRotate} />
         </button>
       )}

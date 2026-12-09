@@ -35,6 +35,13 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
     private static final List<String> SPECIAL_SET_TYPES =
             List.of("box", "funny", "masterpiece", "memorabilia", "promo");
 
+    // English first, then regular paper printings, then the newest.
+    private static final Document PREFERENCE_ORDER = new Document("nonEnglish", 1)
+            .append("specialPrinting", 1).append("released_at", -1).append("id", 1);
+
+    // Must match the card name index, or Mongo can't use it.
+    private static final Collation NAME_COLLATION = Collation.parse("{ locale: 'en', strength: 2 }");
+
     private final MongoTemplate scryfallMongoTemplate;
 
     CardRepositoryCustomImpl(@Qualifier("scryfallMongoTemplate") MongoTemplate scryfallMongoTemplate) {
@@ -78,13 +85,44 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
         return scryfallMongoTemplate.aggregate(
                 Aggregation.newAggregation(onePrintingPerName(match, PROJECTION))
                         .withOptions(AggregationOptions.builder().allowDiskUse(true)
-                                .collation(Collation.parse("{ locale: 'en', strength: 2 }")).build()),
+                                .collation(NAME_COLLATION).build()),
                 "cards", Card.class).getMappedResults();
     }
 
-    /** Picks each name's preferred printing: English, then a regular paper one, then the newest. */
+    @Override
+    public List<Card> findPrintings(String name) {
+        Document match = new Document("name", name);
+        Document fields = new Document("id", 1).append("name", 1).append("lang", 1).append("set", 1)
+                .append("set_name", 1).append("collector_number", 1);
+        List<AggregationOperation> stages = List.of(
+                context -> new Document("$match", match),
+                context -> new Document("$project", withPreferenceFields(fields)),
+                context -> new Document("$sort", PREFERENCE_ORDER));
+        return scryfallMongoTemplate.aggregate(
+                Aggregation.newAggregation(stages)
+                        .withOptions(AggregationOptions.builder().allowDiskUse(true)
+                                .collation(NAME_COLLATION).build()),
+                "cards", Card.class).getMappedResults();
+    }
+
+    /** Picks each name's preferred printing, using {@link #PREFERENCE_ORDER}. */
     private static List<AggregationOperation> onePrintingPerName(Document match, Document fields) {
-        Document projection = new Document(fields)
+        Document projection = withPreferenceFields(fields);
+        List<AggregationOperation> stages = new ArrayList<>();
+        if (match != null) {
+            stages.add(context -> new Document("$match", match));
+        }
+        stages.add(context -> new Document("$project", projection));
+        stages.add(context -> new Document("$group", new Document("_id", "$name")
+                .append("card", new Document("$top", new Document()
+                        .append("sortBy", PREFERENCE_ORDER)
+                        .append("output", "$$ROOT")))));
+        stages.add(context -> new Document("$replaceRoot", new Document("newRoot", "$card")));
+        return stages;
+    }
+
+    private static Document withPreferenceFields(Document fields) {
+        return new Document(fields)
                 .append("released_at", 1)
                 .append("nonEnglish", new Document("$cond",
                         List.of(new Document("$eq", List.of("$lang", "en")), 0, 1)))
@@ -94,18 +132,6 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
                                 new Document("$eq", List.of("$promo", true)),
                                 new Document("$in", List.of("$set_type", SPECIAL_SET_TYPES)))),
                         1, 0)));
-        List<AggregationOperation> stages = new ArrayList<>();
-        if (match != null) {
-            stages.add(context -> new Document("$match", match));
-        }
-        stages.add(context -> new Document("$project", projection));
-        stages.add(context -> new Document("$group", new Document("_id", "$name")
-                .append("card", new Document("$top", new Document()
-                        .append("sortBy", new Document("nonEnglish", 1).append("specialPrinting", 1)
-                                .append("released_at", -1).append("id", 1))
-                        .append("output", "$$ROOT")))));
-        stages.add(context -> new Document("$replaceRoot", new Document("newRoot", "$card")));
-        return stages;
     }
 
     @Override

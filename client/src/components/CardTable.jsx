@@ -8,10 +8,16 @@ const CARD_PREVIEW_WIDTH = 250;
 const CARD_PREVIEW_ASPECT_RATIO = 88 / 63; // Standard Magic card height:width ratio
 const CARD_PREVIEW_MARGIN = 12;
 
-function CardName({ card }) {
+function CardName({ card, onChoosePrinting }) {
   const anchorRef = useRef(null);
   const [previewStyle, setPreviewStyle] = useState(null);
   const hasImage = card.matchedScryfallCard && card.scryfallId;
+  const canChoosePrinting = Boolean(hasImage && onChoosePrinting);
+
+  function choosePrinting() {
+    hidePreview();
+    onChoosePrinting(card);
+  }
 
   function showPreview() {
     if (!hasImage || !anchorRef.current) return;
@@ -42,8 +48,17 @@ function CardName({ card }) {
   }
 
   return (
-    <span ref={anchorRef} className={`card-name${hasImage ? ' has-image' : ''}`}
+    <span ref={anchorRef} className={`card-name${hasImage ? ' has-image' : ''}${canChoosePrinting ? ' choosable' : ''}`}
       tabIndex={hasImage ? 0 : undefined}
+      role={canChoosePrinting ? 'button' : undefined}
+      title={canChoosePrinting ? 'Choose a printing' : undefined}
+      onClick={canChoosePrinting ? choosePrinting : undefined}
+      onKeyDown={canChoosePrinting ? (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          choosePrinting();
+        }
+      } : undefined}
       onMouseEnter={showPreview} onMouseLeave={hidePreview}
       onFocus={showPreview} onBlur={hidePreview}>
       <strong>{card.name}</strong>
@@ -91,7 +106,7 @@ function SortableHeader({ columns, sort, onSort, editable }) {
   );
 }
 
-export function CardTable({ cards, editable, onAddCard, onRemove }) {
+export function CardTable({ cards, editable, onAddCard, onRemove, onChoosePrinting }) {
   const [sort, setSort] = useState({ key: 'name', direction: 'asc' });
 
   const sorted = useMemo(
@@ -113,7 +128,7 @@ export function CardTable({ cards, editable, onAddCard, onRemove }) {
           <tr className="card-row" key={`${card.scryfallId || card.name}-${index}`}>
             <td className="col-qty quantity">{card.quantity}×</td>
             <td className="col-name">
-              <CardName card={card} />
+              <CardName card={card} onChoosePrinting={onChoosePrinting} />
               {!card.matchedScryfallCard && <span className="unmatched"> Not in Scryfall</span>}
             </td>
             <td className="col-type">{card.typeLine || 'Unknown type'}</td>
