@@ -96,7 +96,7 @@ public class DeckEditService {
         if (cardName == null || cardName.isBlank()) {
             throw new InvalidRequestException("A card name is required");
         }
-        Card card = cardRepository.findFirstByNameIgnoreCase(cardName.trim()).orElse(null);
+        Card card = cardRepository.findPreferredPrinting(cardName.trim()).orElse(null);
 
         List<DeckCard> cards = new ArrayList<>(deck.getCards());
         int existingIndex = indexOfIncluded(cards, card, cardName);

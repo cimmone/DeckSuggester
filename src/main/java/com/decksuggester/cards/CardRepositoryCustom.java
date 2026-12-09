@@ -3,6 +3,7 @@ package com.decksuggester.cards;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -17,11 +18,23 @@ public interface CardRepositoryCustom {
     List<Card> findOnePerOracleId(Collection<String> oracleIds);
 
     /**
-     * One printing per distinct name, preferring the newest English one, with
-     * only the id, name, type line and image populated. Scans every printing,
+     * One printing per distinct name, chosen as in {@link #findPreferredPrintings},
+     * with only the id, name, type line and image populated. Scans every printing,
      * so it is for building {@link CardNameIndex}. The caller must close the stream.
      */
     Stream<Card> streamOnePrintingPerName();
+
+    /**
+     * Each given name's preferred printing, ignoring case: an English one if
+     * possible, then a regular paper one rather than a promo, digital or novelty
+     * one, then the newest. A name with no printings is left out of the result.
+     */
+    List<Card> findPreferredPrintings(Collection<String> names);
+
+    /** The preferred printing of one name, as in {@link #findPreferredPrintings}. */
+    default Optional<Card> findPreferredPrinting(String name) {
+        return findPreferredPrintings(List.of(name)).stream().findFirst();
+    }
 
     /** The given oracle ids that are on Wizards' Commander Game Changers list. */
     Set<String> findGameChangerOracleIds(Collection<String> oracleIds);

@@ -46,7 +46,7 @@ class DeckEditServiceTests {
         Deck deck = deck(existing);
         when(deckRepository.findByIdAndOwnerIdAndLibraryId(deck.getId(), "alice", "alice-lib"))
                 .thenReturn(Optional.of(deck));
-        when(cardRepository.findFirstByNameIgnoreCase("Sol Ring")).thenReturn(Optional.empty());
+        when(cardRepository.findPreferredPrinting("Sol Ring")).thenReturn(Optional.empty());
         when(deckRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
         Deck result = service.addCard(alice, deck.getId(), "Sol Ring");
@@ -117,7 +117,7 @@ class DeckEditServiceTests {
         Deck deck = deck();
         when(deckRepository.findByIdAndOwnerIdAndLibraryId(deck.getId(), "alice", "alice-lib"))
                 .thenReturn(Optional.of(deck));
-        when(cardRepository.findFirstByNameIgnoreCase("Frogzilla")).thenReturn(Optional.empty());
+        when(cardRepository.findPreferredPrinting("Frogzilla")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.addCard(alice, deck.getId(), "Frogzilla"))
                 .isInstanceOf(InvalidRequestException.class)

@@ -208,7 +208,7 @@ public class DeckImportService {
             throw new InvalidRequestException("A signature card (commander) name is required");
         }
         String signatureName = request.signatureCardName().trim();
-        Card signatureCard = cardRepository.findFirstByNameIgnoreCase(signatureName)
+        Card signatureCard = cardRepository.findPreferredPrinting(signatureName)
                 .orElseThrow(() -> new InvalidRequestException("\"" + signatureName
                         + "\" is not a known Magic card"));
 
@@ -225,7 +225,7 @@ public class DeckImportService {
         }
         Map<String, Card> byName = new LinkedHashMap<>();
         if (!names.isEmpty()) {
-            cardRepository.findByNameInIgnoreCase(names)
+            cardRepository.findPreferredPrintings(names)
                     .forEach(card -> byName.putIfAbsent(normalizeCardName(card.getName()), card));
         }
 

@@ -61,6 +61,39 @@ class CardRepositoryEndToEndTests {
         assertTrue(cardRepository.findOnePerOracleId(List.of()).isEmpty());
     }
 
+    private static Document printing(String id, String name, String lang, String releasedAt) {
+        return new Document("id", id).append("oracle_id", "oracle-" + name).append("name", name)
+                .append("lang", lang).append("released_at", releasedAt).append("set_type", "expansion")
+                .append("digital", false).append("promo", false);
+    }
+
+    @Test
+    void findPreferredPrintingsPrefersEnglishThenRegularPaperThenNewest() {
+        scryfallMongoTemplate.insert(List.of(
+                printing("broth-it", "Preferred Broth", "it", "2026-06-01"),
+                printing("broth-old", "Preferred Broth", "en", "2010-01-01"),
+                printing("broth-new", "Preferred Broth", "en", "2015-01-01"),
+                printing("broth-digital", "Preferred Broth", "en", "2026-01-01").append("digital", true),
+                printing("broth-promo", "Preferred Broth", "en", "2026-02-01").append("promo", true),
+                printing("broth-box", "Preferred Broth", "en", "2026-03-01").append("set_type", "box"),
+                printing("broth-crossover", "Preferred Broth", "en", "2026-04-01")
+                        .append("set_type", "masterpiece"),
+                printing("stock-it", "Preferred Stock", "it", "2026-06-01"),
+                printing("stock-promo", "Preferred Stock", "en", "2020-01-01").append("promo", true),
+                printing("sauce-ja", "Preferred Sauce", "ja", "2026-06-01")), "cards");
+
+        Map<String, String> ids = cardRepository.findPreferredPrintings(List.of(
+                        "PREFERRED broth", "Preferred Stock", "preferred sauce", "Preferred Unknown"))
+                .stream().collect(Collectors.toMap(Card::getName, Card::getScryfallId));
+
+        assertEquals(Map.of("Preferred Broth", "broth-new", "Preferred Stock", "stock-promo",
+                "Preferred Sauce", "sauce-ja"), ids);
+        assertEquals("broth-new",
+                cardRepository.findPreferredPrinting("preferred BROTH").orElseThrow().getScryfallId());
+        assertTrue(cardRepository.findPreferredPrinting("Preferred Unknown").isEmpty());
+        assertTrue(cardRepository.findPreferredPrintings(List.of()).isEmpty());
+    }
+
     @Test
     void streamOnePrintingPerNamePrefersTheNewestEnglishPrinting() {
         scryfallMongoTemplate.insert(List.of(

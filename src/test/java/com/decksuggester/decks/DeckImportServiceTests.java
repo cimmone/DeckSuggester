@@ -157,13 +157,13 @@ class DeckImportServiceTests {
 
     @Test
     void importingAManualDecklistRequiresASignatureCardAndSavesItSeparately() {
-        when(cardRepository.findFirstByNameIgnoreCase("Rhys the Redeemed"))
+        when(cardRepository.findPreferredPrinting("Rhys the Redeemed"))
                 .thenReturn(java.util.Optional.of(scryfallCard("rhys-1", "Rhys the Redeemed",
                         "Legendary Creature \u2014 Elf Warrior", List.of("G"), "1", "1", "2007-10-01")));
         // The decklist's card names are resolved via a single batched lookup;
         // "Forest" is a known Scryfall card in this mock and "Sol Ring" is not,
         // so the batch only returns the one match.
-        when(cardRepository.findByNameInIgnoreCase(any())).thenReturn(List.of(
+        when(cardRepository.findPreferredPrintings(any())).thenReturn(List.of(
                 scryfallCard("forest-1", "Forest", "Basic Land \u2014 Forest",
                         List.of(), null, null, "1993-08-05")));
         when(deckRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> i.getArgument(0));
