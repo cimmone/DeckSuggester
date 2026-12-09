@@ -64,10 +64,14 @@ export function DeckRow({ deck, folders, onDelete, onUpdate, onMoveToFolder }) {
             </form>
           ) : (
             <>
-              <a href={deck.sourceUrl} target="_blank" rel="noreferrer">{deck.name}</a>
+              <a href={`/ui/decks/${encodeURIComponent(deck.id)}`}>{deck.name}</a>
               <span>
                 {deck.folderName} · {cardCount} cards
-                {deck.source && <em className="deck-source"> · {deck.source}</em>}
+                {deck.source && (
+                  <em className="deck-source"> · {deck.sourceUrl
+                    ? <a href={deck.sourceUrl} target="_blank" rel="noreferrer">{deck.source}</a>
+                    : deck.source}</em>
+                )}
                 {signatures.length > 0 && <em className="deck-signature-hint"> · {signatures.length} signature</em>}
               </span>
             </>
