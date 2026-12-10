@@ -182,6 +182,20 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .editor-heading h1 { margin: 6px 0; font-size: clamp(28px, 4vw, 44px); }
 .editor-actions { display: flex; gap: 10px; }
 .editor-add { margin-bottom: 24px; }
+.deck-filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.deck-filter-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #b9cbbf; border-radius: 999px; padding: 6px 12px; color: #174b38; background: #eef2ec; font-size: 12px; font-weight: 600; cursor: pointer; }
+.deck-filter-chip:hover { border-color: #39745d; }
+.deck-filter-chip b { color: #58665f; }
+.deck-filter-bar .small-button { cursor: pointer; }
+.deck-filter-empty { margin: 14px 0 4px; color: #8b948f; font-size: 13px; }
+.library-section:has(+ .mana-curve-panel) { padding-bottom: 24px; }
+.mana-curve-panel { margin-bottom: 70px; }
+.mana-curve-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 12px; }
+.mana-curve-heading h2 { margin: 4px 0; }
+.mana-curve-heading span { color: #8b948f; font-size: 12px; }
+.mana-curve-toggle { display: flex; align-items: center; gap: 8px; color: #52605a; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.mana-curve-toggle input { accent-color: #174b38; }
+.mana-curve-empty { height: 260px; }
 .add-card-box .input-row { display: flex; gap: 10px; }
 .autocomplete { position: relative; flex: 1; }
 .autocomplete input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #cfd0c6; background: #fff; }

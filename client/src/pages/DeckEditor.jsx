@@ -3,13 +3,16 @@ import { AddCardBox } from '../components/AddCardBox';
 import { AppFooter } from '../components/AppFooter';
 import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
+import { DeckFilterBar } from '../components/DeckFilterBar';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
+import { ManaCurveChart } from '../components/ManaCurveChart';
 import { PrintingPicker } from '../components/PrintingPicker';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
 import { SignatureCards } from '../components/SignatureCards';
 import { SignatureCardsDialog } from '../components/SignatureCardsDialog';
 import { Toasts } from '../components/Toasts';
 import { API_BASE, createSecuredFetch } from '../lib/api';
+import { filterByManaValues, manaCurve } from '../lib/manaCurve';
 import { navigate } from '../lib/router';
 
 export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
@@ -22,6 +25,8 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [printingCard, setPrintingCard] = useState(null);
   const [editingSignatureCards, setEditingSignatureCards] = useState(false);
   const [toasts, setToasts] = useState([]);
+  const [curveIncludesLands, setCurveIncludesLands] = useState(false);
+  const [selectedManaValues, setSelectedManaValues] = useState(() => new Set());
   const toastId = useRef(0);
 
   const dismissToast = useCallback((id) => {
@@ -114,6 +119,36 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     }
   }
 
+  const toggleManaValue = useCallback((manaValue) => {
+    setSelectedManaValues((current) => {
+      const next = new Set(current);
+      if (next.has(manaValue)) next.delete(manaValue); else next.add(manaValue);
+      return next;
+    });
+  }, []);
+
+  const curve = useMemo(() => manaCurve(deck?.cards, curveIncludesLands),
+    [deck?.cards, curveIncludesLands]);
+  const listedCards = useMemo(
+    () => filterByManaValues(deck?.cards, selectedManaValues, curveIncludesLands),
+    [deck?.cards, selectedManaValues, curveIncludesLands],
+  );
+
+  // Every filter currently narrowing the deck list. New filters add an entry
+  // here and a line to resetFilters.
+  const activeFilters = [];
+  if (selectedManaValues.size) {
+    const values = [...selectedManaValues].sort((a, b) => Number(a) - Number(b)).join(', ');
+    activeFilters.push({
+      key: 'manaValue',
+      label: `Mana value ${values}${curveIncludesLands ? '' : ' (no lands)'}`,
+      onClear: () => setSelectedManaValues(new Set()),
+    });
+  }
+  const resetFilters = () => {
+    setSelectedManaValues(new Set());
+  };
+
   const signatureCards = deck?.signatureCards || [];
   const cardCount = (deck?.cards || [])
     .filter((card) => card.includedInDeck !== false)
@@ -180,11 +215,30 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
             <section className="library-section">
               <div className="library-heading">
                 <div><p className="eyebrow">Deck list</p><h2>Cards</h2></div>
+                <DeckFilterBar filters={activeFilters} onReset={resetFilters} />
               </div>
               <div className="card-list editor-card-list">
-                <CardTable cards={deck.cards || []} editable
+                <CardTable cards={listedCards} editable
                   onAddCard={addCard} onRemove={removeCard} onChoosePrinting={setPrintingCard} />
+                {activeFilters.length > 0 && !listedCards.length && (
+                  <p className="deck-filter-empty">No cards match the current filters.</p>
+                )}
               </div>
+            </section>
+
+            <section className="chart-panel mana-curve-panel">
+              <div className="mana-curve-heading">
+                <div>
+                  <p className="eyebrow">Deck stats</p><h2>Mana curve</h2>
+                  <span>Click a bar to filter the deck list to that mana value.</span>
+                </div>
+                <label className="mana-curve-toggle">
+                  <input type="checkbox" checked={curveIncludesLands}
+                    onChange={(event) => setCurveIncludesLands(event.target.checked)} />
+                  Include lands
+                </label>
+              </div>
+              <ManaCurveChart curve={curve} selected={selectedManaValues} onToggle={toggleManaValue} />
             </section>
           </>
         )}
