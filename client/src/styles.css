@@ -205,6 +205,10 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .mana-curve-toggle { display: flex; align-items: center; gap: 8px; color: #52605a; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .mana-curve-toggle input { accent-color: #174b38; }
 .deck-chart-empty { height: 260px; }
+.subtype-panel { grid-column: 1 / -1; }
+.subtype-select { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; color: #52605a; font-size: 12px; }
+.subtype-select select { padding: 6px 10px; border: 1px solid #cfd0c6; border-radius: 8px; background: #fff; color: #17251f; font-size: 12px; }
+.subtype-chart-empty { height: 300px; }
 .add-card-box .input-row { display: flex; gap: 10px; }
 .autocomplete { position: relative; flex: 1; }
 .autocomplete input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #cfd0c6; background: #fff; }

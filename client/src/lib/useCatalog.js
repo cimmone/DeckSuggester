@@ -3,11 +3,14 @@ import { API_BASE } from './api';
 
 export const CATALOG_PAGE_SIZE = 100;
 
-function filterParams({ manaValues, cardTypes, includeLands }) {
+// `subtypes` and `subtypeOf` (the card type the subtype chart shows) are optional.
+function filterParams({ manaValues, cardTypes, subtypes, includeLands, subtypeOf }) {
   const params = new URLSearchParams();
   [...manaValues].forEach((value) => params.append('manaValue', value));
   [...cardTypes].forEach((type) => params.append('type', type));
+  [...(subtypes || [])].forEach((subtype) => params.append('subtype', subtype));
   params.set('includeLands', String(includeLands));
+  if (subtypeOf) params.set('subtypeOf', subtypeOf);
   return params;
 }
 
@@ -20,7 +23,7 @@ function catalogUrl(deckId, filters, offset) {
 
 function filterKeyOf(filters, refreshKey) {
   return JSON.stringify([[...filters.manaValues].sort(), [...filters.cardTypes].sort(),
-    filters.includeLands, refreshKey]);
+    [...(filters.subtypes || [])].sort(), filters.includeLands, filters.subtypeOf, refreshKey]);
 }
 
 // Catalog cards matching the deck editor's filters, a page at a time. Fetches
@@ -63,8 +66,9 @@ export function useCatalog(securedFetch, deckId, filters, enabled, refreshKey) {
   return { ...state, loadMore };
 }
 
-// How many catalog cards each mana value and card type has under the filters,
-// for the charts in build mode: { manaValues: { '2': n }, types: { Land: n } }.
+// How many catalog cards each mana value, card type and subtype (of
+// `filters.subtypeOf`) has under the filters, for the charts in build mode:
+// { manaValues: { '2': n }, types: { Land: n }, subtypes: { Elf: n } }.
 // Each chart's counts leave out its own filter (the server's doing), so the
 // other bars and slices stay selectable. The last counts stay up while new
 // ones load, so the charts don't flash empty on every click.

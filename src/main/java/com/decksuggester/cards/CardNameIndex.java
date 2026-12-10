@@ -36,13 +36,19 @@ public class CardNameIndex {
 
     /**
      * One card, as its preferred printing. {@code colorIdentity} holds color
-     * letters, as Scryfall gives them; {@code types} and {@code land} are read
-     * off the type line by {@link CardTypes}.
+     * letters, as Scryfall gives them; {@code types}, {@code subtypes} (keyed
+     * by card type) and {@code land} are read off the type line by {@link CardTypes}.
      */
     public record Entry(String scryfallId, String name, String typeLine, String imageUrl,
                         String lowerName, double manaValue, List<String> colorIdentity,
                         String layout, boolean commanderLegal, String power, String toughness,
-                        String releasedAt, Set<String> types, boolean land) {
+                        String releasedAt, Set<String> types, Map<String, Set<String>> subtypes,
+                        boolean land) {
+
+        /** Every subtype, whatever its card type. */
+        public boolean hasAnySubtype(Set<String> wanted) {
+            return subtypes.values().stream().flatMap(Set::stream).anyMatch(wanted::contains);
+        }
     }
 
     /** One page of the entries a browse matched, and how many it matched in all. */
@@ -81,6 +87,7 @@ public class CardNameIndex {
                         List.copyOf(card.getColorIdentity()), card.getLayout(),
                         card.isLegal("commander"), card.getPower(), card.getToughness(),
                         card.getReleasedAt(), CardTypes.acrossFaces(typeLine),
+                        CardTypes.subtypesByType(typeLine),
                         CardTypes.countsAsLand(card.getLayout(), typeLine)));
             });
             entries = List.copyOf(byLowerName.values());

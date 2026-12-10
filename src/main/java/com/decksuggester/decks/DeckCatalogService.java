@@ -6,7 +6,9 @@ import com.decksuggester.cards.CardNameIndex;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +26,7 @@ import java.util.stream.Collectors;
 public class DeckCatalogService {
 
     static final int MAX_PAGE_SIZE = 200;
+    static final int MAX_SUBTYPES = 100;
 
     private static final Map<String, String> COLOR_LETTERS = CardColors.NAMES.entrySet().stream()
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
@@ -39,21 +42,23 @@ public class DeckCatalogService {
     /**
      * Catalog cards matching the filters, alphabetically. A card matches when it
      * has one of the mana values (if any are given; lands are left out unless
-     * {@code includeLands}) and one of the card types (if any are given). Once
-     * the deck has a commander, only cards legal in Commander and inside the
+     * {@code includeLands}), one of the card types (if any are given) and one of
+     * the subtypes (if any are given). Once the deck has a commander, only cards legal in Commander and inside the
      * commander's color identity are offered.
      *
      * @return the page, or a page that is not ready while the card index loads
      */
     public CatalogPage browse(UserIdentity owner, String deckId, Collection<String> manaValues,
-                              Collection<String> types, boolean includeLands, int offset, int limit) {
+                              Collection<String> types, Collection<String> subtypes,
+                              boolean includeLands, int offset, int limit) {
         Deck deck = requireDeck(owner, deckId);
         if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new InvalidRequestException("The page must start at 0 or later and hold 1 to "
                     + MAX_PAGE_SIZE + " cards");
         }
         Predicate<CardNameIndex.Entry> filter = matchingManaValues(parseManaValues(manaValues), includeLands)
-                .and(matchingTypes(types == null ? Set.of() : Set.copyOf(types)))
+                .and(matchingTypes(setOf(types)))
+                .and(matchingSubtypes(setOf(subtypes)))
                 .and(playableIn(deck));
         return cardNameIndex.browse(filter, offset, limit)
                 .map(page -> new CatalogPage(page.entries().stream().map(CatalogCard::of).toList(),
@@ -62,34 +67,63 @@ public class DeckCatalogService {
     }
 
     /**
-     * How many catalog cards there are at each mana value and of each card type,
-     * for the deck editor's charts in build mode. Each chart counts the cards
-     * matching every filter but its own, so selecting a mana value doesn't
-     * empty the rest of the curve: the mana values are counted with the type
-     * filter (and without lands, unless {@code includeLands}, as on the curve),
-     * and the types with the mana value filter. Both keep the commander's limits.
-     * A card counts once, not per copy, and towards each of its types.
+     * How many catalog cards there are at each mana value, of each card type and
+     * of each subtype of {@code subtypeOf}, for the deck editor's charts in build
+     * mode. Each chart counts the cards matching every filter but its own, so
+     * selecting a mana value doesn't empty the rest of the curve: the mana values
+     * are counted with the type and subtype filters (and without lands, unless
+     * {@code includeLands}, as on the curve), the types with the mana value and
+     * subtype filters, and the subtypes with the mana value and type filters,
+     * keeping the {@value #MAX_SUBTYPES} most common. All keep the commander's
+     * limits. A card counts once, not per copy, and towards each of its types
+     * and subtypes.
      *
      * @return the counts, or counts that are not ready while the card index loads
      */
     public CatalogStats stats(UserIdentity owner, String deckId, Collection<String> manaValues,
-                              Collection<String> types, boolean includeLands) {
+                              Collection<String> types, Collection<String> subtypes,
+                              boolean includeLands, String subtypeOf) {
         Deck deck = requireDeck(owner, deckId);
         Predicate<CardNameIndex.Entry> playable = playableIn(deck);
-        Predicate<CardNameIndex.Entry> forCurve = matchingTypes(types == null ? Set.of() : Set.copyOf(types))
-                .and(entry -> includeLands || !entry.land()).and(playable);
-        Predicate<CardNameIndex.Entry> forTypes =
-                matchingManaValues(parseManaValues(manaValues), includeLands).and(playable);
-        Optional<List<CardNameIndex.Entry>> curveCards = cardNameIndex.matching(forCurve);
-        Optional<List<CardNameIndex.Entry>> typeCards = cardNameIndex.matching(forTypes);
-        if (curveCards.isEmpty() || typeCards.isEmpty()) {
-            return new CatalogStats(Map.of(), Map.of(), false);
+        Predicate<CardNameIndex.Entry> byManaValue = matchingManaValues(parseManaValues(manaValues), includeLands);
+        Predicate<CardNameIndex.Entry> byType = matchingTypes(setOf(types));
+        Predicate<CardNameIndex.Entry> bySubtype = matchingSubtypes(setOf(subtypes));
+        Optional<List<CardNameIndex.Entry>> curveCards = cardNameIndex.matching(
+                byType.and(bySubtype).and(entry -> includeLands || !entry.land()).and(playable));
+        Optional<List<CardNameIndex.Entry>> typeCards = cardNameIndex.matching(
+                byManaValue.and(bySubtype).and(playable));
+        Optional<List<CardNameIndex.Entry>> subtypeCards = subtypeOf == null || subtypeOf.isBlank()
+                ? Optional.of(List.of())
+                : cardNameIndex.matching(byManaValue.and(byType).and(playable));
+        if (curveCards.isEmpty() || typeCards.isEmpty() || subtypeCards.isEmpty()) {
+            return new CatalogStats(Map.of(), Map.of(), Map.of(), false);
         }
-        Map<String, Integer> byManaValue = new TreeMap<>();
-        curveCards.get().forEach(entry -> byManaValue.merge(formatManaValue(entry.manaValue()), 1, Integer::sum));
-        Map<String, Integer> byType = new TreeMap<>();
-        typeCards.get().forEach(entry -> entry.types().forEach(type -> byType.merge(type, 1, Integer::sum)));
-        return new CatalogStats(byManaValue, byType, true);
+        Map<String, Integer> manaValueCounts = new TreeMap<>();
+        curveCards.get().forEach(entry -> manaValueCounts.merge(formatManaValue(entry.manaValue()), 1, Integer::sum));
+        Map<String, Integer> typeCounts = new TreeMap<>();
+        typeCards.get().forEach(entry -> entry.types().forEach(type -> typeCounts.merge(type, 1, Integer::sum)));
+        Map<String, Integer> subtypeCounts = new HashMap<>();
+        subtypeCards.get().forEach(entry -> entry.subtypes().getOrDefault(subtypeOf, Set.of())
+                .forEach(subtype -> subtypeCounts.merge(subtype, 1, Integer::sum)));
+        return new CatalogStats(manaValueCounts, typeCounts, mostCommon(subtypeCounts), true);
+    }
+
+    private static Map<String, Integer> mostCommon(Map<String, Integer> counts) {
+        Map<String, Integer> top = new LinkedHashMap<>();
+        counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .limit(MAX_SUBTYPES)
+                .forEach(entry -> top.put(entry.getKey(), entry.getValue()));
+        return top;
+    }
+
+    private static Set<String> setOf(Collection<String> values) {
+        return values == null ? Set.of() : Set.copyOf(values);
+    }
+
+    private static Predicate<CardNameIndex.Entry> matchingSubtypes(Set<String> subtypes) {
+        return subtypes.isEmpty() ? entry -> true : entry -> entry.hasAnySubtype(subtypes);
     }
 
     private Deck requireDeck(UserIdentity owner, String deckId) {
@@ -142,10 +176,12 @@ public class DeckCatalogService {
     }
 
     /**
-     * Catalog card counts keyed by mana value (as the client writes it) and by
-     * card type; {@code ready} is false while the card index is still loading.
+     * Catalog card counts keyed by mana value (as the client writes it), by card
+     * type and by subtype (most common first); {@code ready} is false while the
+     * card index is still loading.
      */
-    public record CatalogStats(Map<String, Integer> manaValues, Map<String, Integer> types, boolean ready) {
+    public record CatalogStats(Map<String, Integer> manaValues, Map<String, Integer> types,
+                               Map<String, Integer> subtypes, boolean ready) {
     }
 
     /** A page of catalog cards; {@code ready} is false while the card index is still loading. */

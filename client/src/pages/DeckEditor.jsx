@@ -4,6 +4,7 @@ import { AppFooter } from '../components/AppFooter';
 import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
 import { CardTypeChart } from '../components/CardTypeChart';
+import { SubtypeChart } from '../components/SubtypeChart';
 import { DeckFilterBar } from '../components/DeckFilterBar';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
 import { ListModeToggle } from '../components/ListModeToggle';
@@ -17,6 +18,7 @@ import { API_BASE, createSecuredFetch } from '../lib/api';
 import { breakdownFromCounts, cardTypeBreakdown, filterByCardTypes } from '../lib/cardTypeBreakdown';
 import { curveFromCounts, filterByManaValues, manaCurve } from '../lib/manaCurve';
 import { navigate } from '../lib/router';
+import { filterBySubtypes, subtypeBreakdown, subtypeSlicesFromCounts } from '../lib/subtypeBreakdown';
 import { CATALOG_PAGE_SIZE, useCatalog, useCatalogStats } from '../lib/useCatalog';
 
 // What the build-mode list is showing: progress, errors, how much of the
@@ -59,6 +61,8 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [curveIncludesLands, setCurveIncludesLands] = useState(false);
   const [selectedManaValues, setSelectedManaValues] = useState(() => new Set());
   const [selectedCardTypes, setSelectedCardTypes] = useState(() => new Set());
+  const [selectedSubtypes, setSelectedSubtypes] = useState(() => new Set());
+  const [subtypeCardType, setSubtypeCardType] = useState('Creature');
   const [listMode, setListMode] = useState('edit');
   const toastId = useRef(0);
 
@@ -159,14 +163,18 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   });
   const toggleManaValue = useCallback(toggleIn(setSelectedManaValues), []);
   const toggleCardType = useCallback(toggleIn(setSelectedCardTypes), []);
+  const toggleSubtype = useCallback(toggleIn(setSelectedSubtypes), []);
 
   const deckCurve = useMemo(() => manaCurve(deck?.cards, curveIncludesLands),
     [deck?.cards, curveIncludesLands]);
   const deckTypeBreakdown = useMemo(() => cardTypeBreakdown(deck?.cards), [deck?.cards]);
+  const deckSubtypeSlices = useMemo(() => subtypeBreakdown(deck?.cards, subtypeCardType),
+    [deck?.cards, subtypeCardType]);
   const listedCards = useMemo(
-    () => filterByCardTypes(
+    () => filterBySubtypes(filterByCardTypes(
       filterByManaValues(deck?.cards, selectedManaValues, curveIncludesLands), selectedCardTypes),
-    [deck?.cards, selectedManaValues, curveIncludesLands, selectedCardTypes],
+    selectedSubtypes),
+    [deck?.cards, selectedManaValues, curveIncludesLands, selectedCardTypes, selectedSubtypes],
   );
 
   // In build mode the list is the whole catalog, narrowed by the same filters.
@@ -177,18 +185,24 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     deck?.colorIdentity || [],
   ]);
   const building = listMode === 'build';
-  const listFilters = { manaValues: selectedManaValues, cardTypes: selectedCardTypes, includeLands: curveIncludesLands };
+  const listFilters = {
+    manaValues: selectedManaValues, cardTypes: selectedCardTypes, subtypes: selectedSubtypes,
+    includeLands: curveIncludesLands,
+  };
   const catalog = useCatalog(securedFetch, deckId, listFilters, building && Boolean(deck), commanderKey);
 
   // The charts count the deck in edit mode, and the catalog in build mode.
-  const catalogStats = useCatalogStats(securedFetch, deckId, listFilters, building && Boolean(deck),
-    commanderKey);
+  const catalogStats = useCatalogStats(securedFetch, deckId, { ...listFilters, subtypeOf: subtypeCardType },
+    building && Boolean(deck), commanderKey);
   const catalogCurve = useMemo(() => curveFromCounts(catalogStats.stats?.manaValues),
     [catalogStats.stats]);
   const catalogTypeBreakdown = useMemo(() => breakdownFromCounts(catalogStats.stats?.types),
     [catalogStats.stats]);
+  const catalogSubtypeSlices = useMemo(() => subtypeSlicesFromCounts(catalogStats.stats?.subtypes),
+    [catalogStats.stats]);
   const curve = building ? catalogCurve : deckCurve;
   const typeBreakdown = building ? catalogTypeBreakdown : deckTypeBreakdown;
+  const subtypeSlices = building ? catalogSubtypeSlices : deckSubtypeSlices;
   let chartEmptyText = 'No cards to chart';
   if (building) {
     if (catalogStats.error) chartEmptyText = catalogStats.error;
@@ -225,9 +239,17 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
       onClear: () => setSelectedCardTypes(new Set()),
     });
   }
+  if (selectedSubtypes.size) {
+    activeFilters.push({
+      key: 'subtype',
+      label: `Subtype ${[...selectedSubtypes].join(' or ')}`,
+      onClear: () => setSelectedSubtypes(new Set()),
+    });
+  }
   const resetFilters = () => {
     setSelectedManaValues(new Set());
     setSelectedCardTypes(new Set());
+    setSelectedSubtypes(new Set());
   };
 
   const signatureCards = deck?.signatureCards || [];
@@ -357,6 +379,22 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
                 </div>
                 <CardTypeChart breakdown={typeBreakdown} selected={selectedCardTypes} onToggle={toggleCardType}
                   emptyText={chartEmptyText} />
+              </section>
+              <section className="chart-panel subtype-panel">
+                <div className="chart-panel-heading">
+                  <div>
+                    <p className="eyebrow">{building ? 'Catalog stats' : 'Deck stats'}</p><h2>Subtypes</h2>
+                    <span>
+                      {building
+                        ? 'The 100 most common subtypes among catalog cards matching the other filters. Click one to filter by it.'
+                        : 'The most common subtypes in the deck. Click one to filter the deck list by it.'}
+                    </span>
+                  </div>
+                </div>
+                <SubtypeChart cardType={subtypeCardType} onCardTypeChange={setSubtypeCardType}
+                  slices={subtypeSlices} selected={selectedSubtypes} onToggle={toggleSubtype}
+                  emptyText={building && chartEmptyText !== 'No catalog cards match the other filters'
+                    ? chartEmptyText : `No ${subtypeCardType.toLowerCase()} subtypes to chart`} />
               </section>
             </div>
           </>

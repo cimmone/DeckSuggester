@@ -58,7 +58,8 @@ class CardNameIndexTests {
 
         assertThat(index.search("soup", 10).orElseThrow()).containsExactly(new CardNameIndex.Entry(
                 "id-Hot Soup", "Hot Soup", "Artifact — Equipment", "https://img/Hot Soup", "hot soup",
-                1.0, List.of(), null, false, null, null, null, Set.of("Artifact"), false));
+                1.0, List.of(), null, false, null, null, null, Set.of("Artifact"),
+                Map.of("Artifact", Set.of("Equipment")), false));
     }
 
     @Test

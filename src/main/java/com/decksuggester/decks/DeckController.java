@@ -168,16 +168,18 @@ public class DeckController {
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "type", required = false) List<String> types,
             @org.springframework.web.bind.annotation.RequestParam(
+                    value = "subtype", required = false) List<String> subtypes,
+            @org.springframework.web.bind.annotation.RequestParam(
                     value = "includeLands", defaultValue = "false") boolean includeLands,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "offset", defaultValue = "0") int offset,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "limit", defaultValue = "100") int limit) {
-        return catalogService.browse(currentUser.require(), id, manaValues, types, includeLands,
-                offset, limit);
+        return catalogService.browse(currentUser.require(), id, manaValues, types, subtypes,
+                includeLands, offset, limit);
     }
 
-    /** How many catalog cards each mana value and card type has, under the deck editor's filters. */
+    /** How many catalog cards each mana value, card type and subtype has, under the deck editor's filters. */
     @GetMapping("/{id}/catalog/stats")
     public DeckCatalogService.CatalogStats catalogStats(
             @PathVariable String id,
@@ -186,8 +188,13 @@ public class DeckController {
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "type", required = false) List<String> types,
             @org.springframework.web.bind.annotation.RequestParam(
-                    value = "includeLands", defaultValue = "false") boolean includeLands) {
-        return catalogService.stats(currentUser.require(), id, manaValues, types, includeLands);
+                    value = "subtype", required = false) List<String> subtypes,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "includeLands", defaultValue = "false") boolean includeLands,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "subtypeOf", required = false) String subtypeOf) {
+        return catalogService.stats(currentUser.require(), id, manaValues, types, subtypes,
+                includeLands, subtypeOf);
     }
 
     @PostMapping("/{id}/cards")

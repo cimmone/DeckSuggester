@@ -1,8 +1,12 @@
 package com.decksuggester.cards;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -17,7 +21,74 @@ public final class CardTypes {
             "Instant", "Kindred", "Land", "Phenomenon", "Plane", "Planeswalker",
             "Scheme", "Sorcery", "Vanguard");
 
+    private static final Set<String> SPELL_SUBTYPES = Set.of("Adventure", "Arcane", "Chorus", "Lesson", "Omen", "Trap");
+
+    /**
+     * Subtypes that belong to a card type other than Creature, from the
+     * comprehensive rules. Keep in step with the client's cardFormatting.js.
+     */
+    private static final Map<String, Set<String>> SUBTYPES_OF = Map.of(
+            "Artifact", Set.of("Attraction", "Blood", "Bobblehead", "Clue", "Contraption", "Equipment",
+                    "Food", "Fortification", "Gold", "Incubator", "Infinity", "Junk", "Lander", "Map",
+                    "Powerstone", "Spacecraft", "Stone", "Treasure", "Vehicle"),
+            "Enchantment", Set.of("Aura", "Background", "Cartouche", "Case", "Class", "Curse", "Role",
+                    "Room", "Rune", "Saga", "Shard", "Shrine"),
+            "Land", Set.of("Cave", "Desert", "Forest", "Gate", "Island", "Lair", "Locus", "Mine",
+                    "Mountain", "Plains", "Planet", "Power-Plant", "Sphere", "Swamp", "Tower", "Town",
+                    "Urza's"),
+            "Instant", SPELL_SUBTYPES,
+            "Sorcery", SPELL_SUBTYPES,
+            "Battle", Set.of("Siege"));
+
+    /** Subtypes written as more than one word. */
+    private static final List<String> MULTI_WORD_SUBTYPES = List.of("Time Lord");
+
     private CardTypes() {
+    }
+
+    /**
+     * Each card type's subtypes across every face. On a face with several types,
+     * such as {@code "Artifact Creature — Golem"}, each subtype goes to the type
+     * whose list has it; any other subtype goes to Creature and Kindred, which
+     * share the creature types, or, on a face with neither, to all of the face's types.
+     */
+    public static Map<String, Set<String>> subtypesByType(String typeLine) {
+        if (typeLine == null) {
+            return Map.of();
+        }
+        Map<String, Set<String>> byType = new LinkedHashMap<>();
+        for (String face : typeLine.split("//")) {
+            String[] parts = face.split("—", 2);
+            if (parts.length < 2) {
+                continue;
+            }
+            List<String> types = ofFace(parts[0]);
+            List<String> creatureTypes = types.stream()
+                    .filter(type -> type.equals("Creature") || type.equals("Kindred")).toList();
+            for (String subtype : splitSubtypes(parts[1])) {
+                List<String> owners = types.stream()
+                        .filter(type -> SUBTYPES_OF.getOrDefault(type, Set.of()).contains(subtype)).toList();
+                List<String> targets = !owners.isEmpty() ? owners : !creatureTypes.isEmpty() ? creatureTypes : types;
+                targets.forEach(type -> byType.computeIfAbsent(type, key -> new LinkedHashSet<>()).add(subtype));
+            }
+        }
+        Map<String, Set<String>> copy = new LinkedHashMap<>();
+        byType.forEach((type, subtypes) -> copy.put(type, Collections.unmodifiableSet(subtypes)));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static List<String> splitSubtypes(String text) {
+        List<String> subtypes = new ArrayList<>();
+        String rest = text.trim();
+        while (!rest.isEmpty()) {
+            String remaining = rest;
+            String word = MULTI_WORD_SUBTYPES.stream()
+                    .filter(name -> remaining.equals(name) || remaining.startsWith(name + " "))
+                    .findFirst().orElse(remaining.split("\\s+", 2)[0]);
+            subtypes.add(word);
+            rest = rest.substring(word.length()).trim();
+        }
+        return subtypes;
     }
 
     /**

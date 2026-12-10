@@ -35,7 +35,8 @@ class DeckCatalogServiceTests {
                                              List<String> identity, String layout, boolean legal) {
         return new CardNameIndex.Entry("id-" + name, name, typeLine, null,
                 name.toLowerCase(Locale.ROOT), cmc, identity, layout, legal, null, null, null,
-                CardTypes.acrossFaces(typeLine), CardTypes.countsAsLand(layout, typeLine));
+                CardTypes.acrossFaces(typeLine), CardTypes.subtypesByType(typeLine),
+                CardTypes.countsAsLand(layout, typeLine));
     }
 
     // Alphabetical, as the index keeps them; browse applies the service's filter.
@@ -45,6 +46,7 @@ class DeckCatalogServiceTests {
             entry("Forest", 0, "Basic Land — Forest", List.of(), "normal", true),
             entry("Lightning Bolt", 1, "Instant", List.of("R"), "normal", true),
             entry("Llanowar Elves", 1, "Creature — Elf Druid", List.of("G"), "normal", true),
+            entry("Lys Alana Huntmaster", 4, "Creature — Elf Warrior", List.of("G"), "normal", true),
             entry("Ornithopter", 0, "Artifact Creature — Thopter", List.of(), "normal", true),
             entry("Turntimber Symbiosis", 7, "Sorcery // Land", List.of("G"), "modal_dfc", true));
 
@@ -80,7 +82,12 @@ class DeckCatalogServiceTests {
     }
 
     private List<String> names(List<String> manaValues, List<String> types, boolean includeLands) {
-        return service.browse(alice, deckId, manaValues, types, includeLands, 0, 100).cards().stream()
+        return names(manaValues, types, includeLands, null);
+    }
+
+    private List<String> names(List<String> manaValues, List<String> types, boolean includeLands,
+                               List<String> subtypes) {
+        return service.browse(alice, deckId, manaValues, types, subtypes, includeLands, 0, 100).cards().stream()
                 .map(DeckCatalogService.CatalogCard::name).toList();
     }
 
@@ -108,17 +115,17 @@ class DeckCatalogServiceTests {
         givenDeck(List.of(commander(List.of("Green"))));
 
         assertThat(names(List.of(), List.of(), true)).containsExactly(
-                "Forest", "Llanowar Elves", "Ornithopter", "Turntimber Symbiosis");
+                "Forest", "Llanowar Elves", "Lys Alana Huntmaster", "Ornithopter", "Turntimber Symbiosis");
     }
 
     @Test
     void pagesThroughMatchesAndCountsThemAll() {
         givenDeck(List.of());
 
-        DeckCatalogService.CatalogPage page = service.browse(alice, deckId, null, null, true, 2, 2);
+        DeckCatalogService.CatalogPage page = service.browse(alice, deckId, null, null, null, true, 2, 2);
 
         assertThat(page.ready()).isTrue();
-        assertThat(page.total()).isEqualTo(7);
+        assertThat(page.total()).isEqualTo(8);
         assertThat(page.cards()).extracting(DeckCatalogService.CatalogCard::name)
                 .containsExactly("Forest", "Lightning Bolt");
     }
@@ -127,9 +134,9 @@ class DeckCatalogServiceTests {
     void rejectsBadPagesAndManaValues() {
         givenDeck(List.of());
 
-        assertThatThrownBy(() -> service.browse(alice, deckId, null, null, false, 0, 0))
+        assertThatThrownBy(() -> service.browse(alice, deckId, null, null, null, false, 0, 0))
                 .isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> service.browse(alice, deckId, List.of("two"), null, false, 0, 10))
+        assertThatThrownBy(() -> service.browse(alice, deckId, List.of("two"), null, null, false, 0, 10))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
@@ -137,7 +144,7 @@ class DeckCatalogServiceTests {
     void countsEachChartWithEveryFilterButItsOwn() {
         givenDeck(List.of());
 
-        DeckCatalogService.CatalogStats stats = service.stats(alice, deckId, List.of("2"), List.of("Sorcery"), false);
+        DeckCatalogService.CatalogStats stats = service.stats(alice, deckId, List.of("2"), List.of("Sorcery"), null, false, null);
 
         assertThat(stats.ready()).isTrue();
         // The curve ignores the mana value filter but keeps the type filter.
@@ -150,12 +157,39 @@ class DeckCatalogServiceTests {
     void countsLandsOnTheCurveOnlyWhenAskedAndKeepsTheCommandersLimits() {
         givenDeck(List.of(commander(List.of("Green"))));
 
-        assertThat(service.stats(alice, deckId, null, null, false).manaValues())
-                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 1, "1", 1, "7", 1));
-        assertThat(service.stats(alice, deckId, null, null, true).manaValues())
-                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 2, "1", 1, "7", 1));
-        assertThat(service.stats(alice, deckId, null, null, true).types()).containsExactlyInAnyOrderEntriesOf(
-                Map.of("Land", 2, "Creature", 2, "Artifact", 1, "Sorcery", 1));
+        assertThat(service.stats(alice, deckId, null, null, null, false, null).manaValues())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 1, "1", 1, "4", 1, "7", 1));
+        assertThat(service.stats(alice, deckId, null, null, null, true, null).manaValues())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 2, "1", 1, "4", 1, "7", 1));
+        assertThat(service.stats(alice, deckId, null, null, null, true, null).types()).containsExactlyInAnyOrderEntriesOf(
+                Map.of("Land", 2, "Creature", 3, "Artifact", 1, "Sorcery", 1));
+    }
+
+    @Test
+    void filtersBySubtype() {
+        givenDeck(List.of());
+
+        assertThat(names(List.of(), List.of(), true, List.of("Elf"))).containsExactly(
+                "Llanowar Elves", "Lys Alana Huntmaster");
+        assertThat(names(List.of("1"), List.of(), true, List.of("Elf", "Forest"))).containsExactly("Llanowar Elves");
+    }
+
+    @Test
+    void countsTheChosenTypesSubtypesWithEveryFilterButTheSubtypeFilter() {
+        givenDeck(List.of());
+
+        DeckCatalogService.CatalogStats stats = service.stats(alice, deckId, null, List.of("Creature"),
+                List.of("Warrior"), true, "Creature");
+
+        // Most common first; the subtype filter (Warrior) doesn't narrow its own chart.
+        assertThat(stats.subtypes()).containsExactly(Map.entry("Elf", 2), Map.entry("Druid", 1),
+                Map.entry("Thopter", 1), Map.entry("Warrior", 1));
+        // The other charts do apply it: only Lys Alana Huntmaster is a Warrior.
+        assertThat(stats.manaValues()).containsExactlyInAnyOrderEntriesOf(Map.of("4", 1));
+        assertThat(stats.types()).containsExactlyInAnyOrderEntriesOf(Map.of("Creature", 1));
+        assertThat(service.stats(alice, deckId, null, null, null, true, "Land").subtypes())
+                .containsExactly(Map.entry("Forest", 1));
+        assertThat(service.stats(alice, deckId, null, null, null, true, null).subtypes()).isEmpty();
     }
 
     @Test
@@ -171,8 +205,8 @@ class DeckCatalogServiceTests {
         doReturn(Optional.empty()).when(index).browse(any(), anyInt(), anyInt());
         doReturn(Optional.empty()).when(index).matching(any());
 
-        assertThat(service.browse(alice, deckId, null, null, false, 0, 10).ready()).isFalse();
-        assertThat(service.stats(alice, deckId, null, null, false).ready()).isFalse();
+        assertThat(service.browse(alice, deckId, null, null, null, false, 0, 10).ready()).isFalse();
+        assertThat(service.stats(alice, deckId, null, null, null, false, null).ready()).isFalse();
     }
 
     @Test
@@ -180,7 +214,7 @@ class DeckCatalogServiceTests {
         when(deckRepository.findByIdAndOwnerIdAndLibraryId("d2", "alice", "alice-lib"))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.browse(alice, "d2", null, null, false, 0, 10))
+        assertThatThrownBy(() -> service.browse(alice, "d2", null, null, null, false, 0, 10))
                 .isInstanceOf(DeckNotFoundException.class);
     }
 }

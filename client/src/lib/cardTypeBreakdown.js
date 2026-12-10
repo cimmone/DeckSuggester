@@ -10,6 +10,9 @@ export const CARD_TYPE_COLORS = {
   Kindred: '#8b948f',
 };
 const FALLBACK_COLOR = '#c4c9c4';
+// The validated categorical palette, in slot order.
+export const SERIES_PALETTE = Object.values(CARD_TYPE_COLORS).slice(0, 8);
+export const NEUTRAL_COLOR = FALLBACK_COLOR;
 const TYPE_ORDER = Object.keys(CARD_TYPE_COLORS);
 
 export function cardTypeColor(type) {
