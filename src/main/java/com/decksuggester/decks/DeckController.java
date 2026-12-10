@@ -31,14 +31,17 @@ public class DeckController {
     private final CurrentUserService currentUser;
     private final ImportProgressTracker importTracker;
     private final BracketAnalysisService bracketAnalysisService;
+    private final DeckCatalogService catalogService;
 
     public DeckController(DeckRepository deckRepository, DeckImportService importService,
                           DeckEditService editService, DeckHistoryService historyService,
                           RecommendationService recommendationService,
                           FolderService folderService, CurrentUserService currentUser,
                           ImportProgressTracker importTracker,
-                          BracketAnalysisService bracketAnalysisService) {
+                          BracketAnalysisService bracketAnalysisService,
+                          DeckCatalogService catalogService) {
         this.bracketAnalysisService = bracketAnalysisService;
+        this.catalogService = catalogService;
         this.deckRepository = deckRepository;
         this.importService = importService;
         this.editService = editService;
@@ -154,6 +157,24 @@ public class DeckController {
             @org.springframework.web.bind.annotation.RequestParam("q") String query) {
         currentUser.require();
         return editService.searchCards(query);
+    }
+
+    /** Every catalog card matching the deck editor's filters, for building the deck. */
+    @GetMapping("/{id}/catalog")
+    public DeckCatalogService.CatalogPage catalog(
+            @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "manaValue", required = false) List<String> manaValues,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "type", required = false) List<String> types,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "includeLands", defaultValue = "false") boolean includeLands,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "offset", defaultValue = "0") int offset,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "limit", defaultValue = "100") int limit) {
+        return catalogService.browse(currentUser.require(), id, manaValues, types, includeLands,
+                offset, limit);
     }
 
     @PostMapping("/{id}/cards")

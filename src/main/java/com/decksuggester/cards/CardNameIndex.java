@@ -13,12 +13,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * In-memory list of every distinct card name, for the "add card" autocomplete.
+ * In-memory list of every distinct card name, for the "add card" autocomplete
+ * and for browsing the catalog by mana value and type in the deck editor.
  * Scanning about 40k names in memory takes milliseconds, where a regex over
  * every printing in Mongo takes more than a second.
  *
@@ -31,8 +34,19 @@ public class CardNameIndex {
 
     private static final Logger log = LoggerFactory.getLogger(CardNameIndex.class);
 
+    /**
+     * One card, as its preferred printing. {@code colorIdentity} holds color
+     * letters, as Scryfall gives them; {@code types} and {@code land} are read
+     * off the type line by {@link CardTypes}.
+     */
     public record Entry(String scryfallId, String name, String typeLine, String imageUrl,
-                        String lowerName) {
+                        String lowerName, double manaValue, List<String> colorIdentity,
+                        String layout, boolean commanderLegal, String power, String toughness,
+                        String releasedAt, Set<String> types, boolean land) {
+    }
+
+    /** One page of the entries a browse matched, and how many it matched in all. */
+    public record Page(List<Entry> entries, int total) {
     }
 
     private final CardRepository cardRepository;
@@ -63,7 +77,11 @@ public class CardNameIndex {
                 String lowerName = name.trim().toLowerCase(Locale.ROOT);
                 String typeLine = typeLines.computeIfAbsent(card.getTypeLine(), type -> type);
                 byLowerName.putIfAbsent(lowerName, new Entry(card.getScryfallId(), name, typeLine,
-                        card.getImageUrl(), lowerName));
+                        card.getImageUrl(), lowerName, card.getCmc() == null ? 0 : card.getCmc(),
+                        List.copyOf(card.getColorIdentity()), card.getLayout(),
+                        card.isLegal("commander"), card.getPower(), card.getToughness(),
+                        card.getReleasedAt(), CardTypes.acrossFaces(typeLine),
+                        CardTypes.countsAsLand(card.getLayout(), typeLine)));
             });
             entries = List.copyOf(byLowerName.values());
             log.info("Indexed {} card names in {} ms", entries.size(),
@@ -101,6 +119,23 @@ public class CardNameIndex {
         // The sort is stable, so entries keep their alphabetical order within a rank.
         matches.sort(Comparator.comparingInt(entry -> rank(entry.lowerName(), normalizedQuery)));
         return Optional.of(List.copyOf(matches.subList(0, Math.min(limit, matches.size()))));
+    }
+
+    /**
+     * The entries matching a filter, alphabetically, from {@code offset} on.
+     *
+     * @return up to {@code limit} matches and the number of matches in all, or
+     *         empty if the index is not available
+     */
+    public Optional<Page> browse(Predicate<Entry> filter, int offset, int limit) {
+        List<Entry> current = entries;
+        if (current.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Entry> matches = current.stream().filter(filter).toList();
+        int from = Math.min(Math.max(offset, 0), matches.size());
+        int to = Math.min(from + Math.max(limit, 0), matches.size());
+        return Optional.of(new Page(matches.subList(from, to), matches.size()));
     }
 
     private static int rank(String lowerName, String normalizedQuery) {

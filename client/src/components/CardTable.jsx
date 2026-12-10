@@ -82,11 +82,11 @@ const CARD_COLUMNS = [
   { key: 'releaseDate', label: 'Release Date', sort: 'releaseDate', className: 'col-date' },
 ];
 
-function SortableHeader({ columns, sort, onSort, editable }) {
+function SortableHeader({ columns, sort, onSort, editable, addOnly }) {
   return (
     <thead>
       <tr>
-        <th className="col-qty" scope="col">Qty</th>
+        <th className="col-qty" scope="col">{addOnly ? 'In deck' : 'Qty'}</th>
         {columns.map((column) => {
           const active = sort.key === column.sort;
           const arrow = active ? (sort.direction === 'asc' ? ' ▲' : ' ▼') : '';
@@ -100,13 +100,16 @@ function SortableHeader({ columns, sort, onSort, editable }) {
             </th>
           );
         })}
-        {editable && <th className="col-edit" scope="col">Edit</th>}
+        {(editable || addOnly) && <th className="col-edit" scope="col">{addOnly ? 'Add' : 'Edit'}</th>}
       </tr>
     </thead>
   );
 }
 
-export function CardTable({ cards, editable, onAddCard, onRemove, onChoosePrinting }) {
+// `editable` gives each row remove and add buttons; `addOnly` just an add
+// button, for cards that are not (necessarily) in the deck, with the Qty
+// column showing how many copies the deck has.
+export function CardTable({ cards, editable, addOnly, onAddCard, onRemove, onChoosePrinting }) {
   const [sort, setSort] = useState({ key: 'name', direction: 'asc' });
 
   const sorted = useMemo(
@@ -122,11 +125,14 @@ export function CardTable({ cards, editable, onAddCard, onRemove, onChoosePrinti
 
   return (
     <table className="card-table">
-      <SortableHeader columns={CARD_COLUMNS} sort={sort} onSort={toggleSort} editable={editable} />
+      <SortableHeader columns={CARD_COLUMNS} sort={sort} onSort={toggleSort} editable={editable}
+        addOnly={addOnly} />
       <tbody>
         {sorted.map((card, index) => (
           <tr className="card-row" key={`${card.scryfallId || card.name}-${index}`}>
-            <td className="col-qty quantity">{card.quantity}×</td>
+            <td className="col-qty quantity">
+              {addOnly && !card.quantity ? '—' : `${card.quantity}×`}
+            </td>
             <td className="col-name">
               <CardName card={card} onChoosePrinting={onChoosePrinting} />
               {!card.matchedScryfallCard && <span className="unmatched"> Not in Scryfall</span>}
@@ -136,6 +142,13 @@ export function CardTable({ cards, editable, onAddCard, onRemove, onChoosePrinti
             <td className="col-pt">{creaturePower(card) ?? '—'}</td>
             <td className="col-pt">{creatureToughness(card) ?? '—'}</td>
             <td className="col-date">{releaseDate(card) || '—'}</td>
+            {addOnly && (
+              <td className="col-edit">
+                <button type="button" className="pill-button add"
+                  title={`Add ${card.name} to the deck`}
+                  onClick={() => onAddCard(card.name)}>+</button>
+              </td>
+            )}
             {editable && (
               <td className="col-edit">
                 <button type="button" className="pill-button remove"

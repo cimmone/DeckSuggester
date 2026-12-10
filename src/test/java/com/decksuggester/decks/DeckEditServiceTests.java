@@ -92,7 +92,8 @@ class DeckEditServiceTests {
     void searchUsesTheNameIndexWithoutQueryingTheDatabase() {
         when(cardNameIndex.search("soup", 10)).thenReturn(Optional.of(List.of(
                 new CardNameIndex.Entry("s1", "Hot Soup", "Artifact — Equipment", "https://img/1",
-                        "hot soup"))));
+                        "hot soup", 1.0, List.of(), null, true, null, null, null,
+                        java.util.Set.of("Artifact"), false))));
 
         assertThat(service.searchCards("soup")).containsExactly(new DeckEditService.CardSuggestion(
                 "s1", "Hot Soup", "Artifact — Equipment", "https://img/1"));

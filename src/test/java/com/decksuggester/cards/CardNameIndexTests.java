@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,7 +57,8 @@ class CardNameIndexTests {
         load(card("Hot Soup", "Artifact — Equipment"));
 
         assertThat(index.search("soup", 10).orElseThrow()).containsExactly(new CardNameIndex.Entry(
-                "id-Hot Soup", "Hot Soup", "Artifact — Equipment", "https://img/Hot Soup", "hot soup"));
+                "id-Hot Soup", "Hot Soup", "Artifact — Equipment", "https://img/Hot Soup", "hot soup",
+                1.0, List.of(), null, false, null, null, null, Set.of("Artifact"), false));
     }
 
     @Test
@@ -124,8 +126,9 @@ class CardNameIndexTests {
         load(card(null, "Artifact"), TestCards.card("id", "oracle", "Hot Soup", 1.0, null, List.of(),
                 List.of(), null, null, null, Map.of(), null));
 
-        assertThat(index.search("soup", 10).orElseThrow()).containsExactly(
-                new CardNameIndex.Entry("id", "Hot Soup", null, null, "hot soup"));
+        assertThat(index.search("soup", 10).orElseThrow()).extracting(CardNameIndex.Entry::name,
+                CardNameIndex.Entry::typeLine, CardNameIndex.Entry::imageUrl)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Hot Soup", null, null));
     }
 
     @Test
@@ -134,5 +137,39 @@ class CardNameIndexTests {
 
         List<CardNameIndex.Entry> entries = index.search("soup", 10).orElseThrow();
         assertThat(entries.get(0).typeLine()).isSameAs(entries.get(1).typeLine());
+    }
+
+    @Test
+    void readsWhatTheCatalogFiltersOnFromEachCard() {
+        Card pathway = TestCards.withLayout(TestCards.card("p", "op", "Brightclove Pathway", 0.0,
+                "Land // Land", List.of(), List.of("W", "U"), null, null, "2021-02-05",
+                Map.of("commander", "legal"), null), "modal_dfc");
+        load(pathway);
+
+        CardNameIndex.Entry entry = index.search("pathway", 10).orElseThrow().getFirst();
+        assertThat(entry.colorIdentity()).containsExactly("W", "U");
+        assertThat(entry.commanderLegal()).isTrue();
+        assertThat(entry.types()).containsExactly("Land");
+        assertThat(entry.land()).isTrue();
+        assertThat(entry.layout()).isEqualTo("modal_dfc");
+    }
+
+    @Test
+    void browsesMatchesAlphabeticallyOnePageAtATime() {
+        load(card("Ring of Gix", "Artifact"), card("Llanowar Elves", "Creature — Elf Druid"),
+                card("Aladdin's Ring", "Artifact"), card("Sol Ring", "Artifact"));
+
+        CardNameIndex.Page page = index.browse(entry -> entry.types().contains("Artifact"), 1, 2)
+                .orElseThrow();
+
+        assertThat(page.total()).isEqualTo(3);
+        assertThat(page.entries()).extracting(CardNameIndex.Entry::name)
+                .containsExactly("Ring of Gix", "Sol Ring");
+        assertThat(index.browse(entry -> true, 10, 5).orElseThrow().entries()).isEmpty();
+    }
+
+    @Test
+    void cannotBrowseBeforeLoading() {
+        assertThat(index.browse(entry -> true, 0, 10)).isEmpty();
     }
 }

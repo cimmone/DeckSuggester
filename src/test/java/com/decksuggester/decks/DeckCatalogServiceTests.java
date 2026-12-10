@@ -1,0 +1,147 @@
+package com.decksuggester.decks;
+
+import com.decksuggester.InvalidRequestException;
+import com.decksuggester.auth.UserIdentity;
+import com.decksuggester.cards.CardNameIndex;
+import com.decksuggester.cards.CardTypes;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Predicate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class DeckCatalogServiceTests {
+
+    private final DeckRepository deckRepository = mock(DeckRepository.class);
+    private final CardNameIndex index = mock(CardNameIndex.class);
+    private final DeckCatalogService service = new DeckCatalogService(deckRepository, index);
+    private final UserIdentity alice = new UserIdentity("alice", "alice", "alice-lib");
+
+    private String deckId;
+
+    private static CardNameIndex.Entry entry(String name, double cmc, String typeLine,
+                                             List<String> identity, String layout, boolean legal) {
+        return new CardNameIndex.Entry("id-" + name, name, typeLine, null,
+                name.toLowerCase(Locale.ROOT), cmc, identity, layout, legal, null, null, null,
+                CardTypes.acrossFaces(typeLine), CardTypes.countsAsLand(layout, typeLine));
+    }
+
+    // Alphabetical, as the index keeps them; browse applies the service's filter.
+    private static final List<CardNameIndex.Entry> CATALOG = List.of(
+            entry("Carnival // Carnage", 2, "Instant // Sorcery", List.of("B", "R"), "split", true),
+            entry("Channel", 2, "Sorcery", List.of("G"), "normal", false),
+            entry("Forest", 0, "Basic Land — Forest", List.of(), "normal", true),
+            entry("Lightning Bolt", 1, "Instant", List.of("R"), "normal", true),
+            entry("Llanowar Elves", 1, "Creature — Elf Druid", List.of("G"), "normal", true),
+            entry("Ornithopter", 0, "Artifact Creature — Thopter", List.of(), "normal", true),
+            entry("Turntimber Symbiosis", 7, "Sorcery // Land", List.of("G"), "modal_dfc", true));
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void stubIndex() {
+        when(index.browse(any(), anyInt(), anyInt())).thenAnswer(invocation -> {
+            Predicate<CardNameIndex.Entry> filter = invocation.getArgument(0);
+            int offset = invocation.getArgument(1);
+            int limit = invocation.getArgument(2);
+            List<CardNameIndex.Entry> matches = CATALOG.stream().filter(filter).toList();
+            int from = Math.min(offset, matches.size());
+            return Optional.of(new CardNameIndex.Page(
+                    matches.subList(from, Math.min(from + limit, matches.size())), matches.size()));
+        });
+    }
+
+    private void givenDeck(List<DeckCard> signatureCards) {
+        Deck deck = new Deck(alice, 1, "Elves", null, null, 0, null, 0, null, Instant.now(),
+                List.of(), DeckSource.MANUAL, signatureCards, null);
+        deckId = deck.getId();
+        when(deckRepository.findByIdAndOwnerIdAndLibraryId(deckId, "alice", "alice-lib"))
+                .thenReturn(Optional.of(deck));
+    }
+
+    private static DeckCard commander(List<String> identity) {
+        return new DeckCard("c", "oc", "Commander", 3, identity, identity, "Legendary Creature — Elf",
+                null, 1, List.of("Commander"), true, true, null, null, null, null, null);
+    }
+
+    private List<String> names(List<String> manaValues, List<String> types, boolean includeLands) {
+        return service.browse(alice, deckId, manaValues, types, includeLands, 0, 100).cards().stream()
+                .map(DeckCatalogService.CatalogCard::name).toList();
+    }
+
+    @Test
+    void filtersByManaValueLeavingOutLandsUnlessAsked() {
+        givenDeck(List.of());
+
+        assertThat(names(List.of("0", "7"), List.of(), false))
+                .containsExactly("Ornithopter", "Turntimber Symbiosis");
+        assertThat(names(List.of("0"), List.of(), true)).containsExactly("Forest", "Ornithopter");
+    }
+
+    @Test
+    void filtersByAnyTypeOnAnyFace() {
+        givenDeck(List.of());
+
+        assertThat(names(List.of(), List.of("Sorcery"), false))
+                .containsExactly("Carnival // Carnage", "Channel", "Turntimber Symbiosis");
+        assertThat(names(List.of("1"), List.of("Creature", "Instant"), false))
+                .containsExactly("Lightning Bolt", "Llanowar Elves");
+    }
+
+    @Test
+    void offersOnlyLegalCardsInTheCommandersIdentity() {
+        givenDeck(List.of(commander(List.of("Green"))));
+
+        assertThat(names(List.of(), List.of(), true)).containsExactly(
+                "Forest", "Llanowar Elves", "Ornithopter", "Turntimber Symbiosis");
+    }
+
+    @Test
+    void pagesThroughMatchesAndCountsThemAll() {
+        givenDeck(List.of());
+
+        DeckCatalogService.CatalogPage page = service.browse(alice, deckId, null, null, true, 2, 2);
+
+        assertThat(page.ready()).isTrue();
+        assertThat(page.total()).isEqualTo(7);
+        assertThat(page.cards()).extracting(DeckCatalogService.CatalogCard::name)
+                .containsExactly("Forest", "Lightning Bolt");
+    }
+
+    @Test
+    void rejectsBadPagesAndManaValues() {
+        givenDeck(List.of());
+
+        assertThatThrownBy(() -> service.browse(alice, deckId, null, null, false, 0, 0))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service.browse(alice, deckId, List.of("two"), null, false, 0, 10))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void isNotReadyWhileTheIndexLoads() {
+        givenDeck(List.of());
+        doReturn(Optional.empty()).when(index).browse(any(), anyInt(), anyInt());
+
+        assertThat(service.browse(alice, deckId, null, null, false, 0, 10).ready()).isFalse();
+    }
+
+    @Test
+    void failsForSomeoneElsesDeck() {
+        when(deckRepository.findByIdAndOwnerIdAndLibraryId("d2", "alice", "alice-lib"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.browse(alice, "d2", null, null, false, 0, 10))
+                .isInstanceOf(DeckNotFoundException.class);
+    }
+}

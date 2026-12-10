@@ -6,13 +6,13 @@ function faceIsLand(faceTypeLine) {
 
 // A modal double-faced card counts as a land only when both of its faces are
 // lands (e.g. the Pathways). One with a spell on either face is a spell, so it
-// stays on the curve even when lands are left out. Scryfall joins the faces'
-// type lines with " // ".
+// stays on the curve even when lands are left out. Any other card is a land
+// when its front face is, so a creature that transforms into a land is not.
+// Scryfall joins the faces' type lines with " // ".
 export function countsAsLand(card) {
-  if (card.layout === 'modal_dfc') {
-    return (card.typeLine || '').split('//').every(faceIsLand);
-  }
-  return cardTypes(card).includes('Land');
+  const faces = (card.typeLine || '').split('//');
+  if (card.layout === 'modal_dfc') return faces.every(faceIsLand);
+  return faceIsLand(faces[0]);
 }
 
 // Whether a card belongs on the curve: it is in the deck (not the maybeboard)

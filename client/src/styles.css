@@ -182,6 +182,14 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .editor-heading h1 { margin: 6px 0; font-size: clamp(28px, 4vw, 44px); }
 .editor-actions { display: flex; gap: 10px; }
 .editor-add { margin-bottom: 24px; }
+.deck-list-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.list-mode-toggle { display: inline-flex; padding: 3px; border: 1px solid #d3d6ce; border-radius: 999px; background: #fff; }
+.list-mode-toggle button { border: 0; border-radius: 999px; padding: 6px 16px; color: #58665f; background: transparent; font-size: 12px; font-weight: 650; cursor: pointer; }
+.list-mode-toggle button.active { color: #fff; background: #174b38; }
+.catalog-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; color: #8b948f; font-size: 13px; }
+.catalog-status .small-button { cursor: pointer; flex-shrink: 0; }
+.catalog-status .small-button:disabled { cursor: default; opacity: .6; }
+@media (max-width: 800px) { .deck-list-controls { align-items: flex-start; } .deck-filter-bar { justify-content: flex-start; } }
 .deck-filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .deck-filter-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #b9cbbf; border-radius: 999px; padding: 6px 12px; color: #174b38; background: #eef2ec; font-size: 12px; font-weight: 600; cursor: pointer; }
 .deck-filter-chip:hover { border-color: #39745d; }

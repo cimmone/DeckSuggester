@@ -6,6 +6,7 @@ import { CardTable } from '../components/CardTable';
 import { CardTypeChart } from '../components/CardTypeChart';
 import { DeckFilterBar } from '../components/DeckFilterBar';
 import { DeckHistoryPanel } from '../components/DeckHistoryPanel';
+import { ListModeToggle } from '../components/ListModeToggle';
 import { ManaCurveChart } from '../components/ManaCurveChart';
 import { PrintingPicker } from '../components/PrintingPicker';
 import { RecommendationsDialog } from '../components/RecommendationsDialog';
@@ -16,6 +17,34 @@ import { API_BASE, createSecuredFetch } from '../lib/api';
 import { cardTypeBreakdown, filterByCardTypes } from '../lib/cardTypeBreakdown';
 import { filterByManaValues, manaCurve } from '../lib/manaCurve';
 import { navigate } from '../lib/router';
+import { CATALOG_PAGE_SIZE, useCatalog } from '../lib/useCatalog';
+
+// What the build-mode list is showing: progress, errors, how much of the
+// catalog has loaded, and a button for the next page.
+function CatalogStatus({ catalog, shown, filtered, hasCommander }) {
+  if (catalog.error) return <p className="deck-filter-empty">{catalog.error}</p>;
+  if (!catalog.ready) {
+    return <p className="deck-filter-empty">The card catalog is still loading. Try again in a moment.</p>;
+  }
+  if (catalog.loading && !shown) return <p className="deck-filter-empty">Searching the card catalog…</p>;
+  if (!catalog.total) {
+    return <p className="deck-filter-empty">No cards {filtered ? 'match the current filters' : 'found'}.</p>;
+  }
+  return (
+    <div className="catalog-status">
+      <span>
+        Showing {shown.toLocaleString()} of {catalog.total.toLocaleString()} cards
+        {hasCommander ? ' legal in Commander and in your commander’s colors' : ''}.
+        {shown < catalog.total ? ' Sorting applies to the cards shown.' : ''}
+      </span>
+      {shown < catalog.total && (
+        <button type="button" className="small-button" disabled={catalog.loading} onClick={catalog.loadMore}>
+          {catalog.loading ? 'Loading…' : `Show ${Math.min(CATALOG_PAGE_SIZE, catalog.total - shown)} more`}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [deck, setDeck] = useState(null);
@@ -30,6 +59,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [curveIncludesLands, setCurveIncludesLands] = useState(false);
   const [selectedManaValues, setSelectedManaValues] = useState(() => new Set());
   const [selectedCardTypes, setSelectedCardTypes] = useState(() => new Set());
+  const [listMode, setListMode] = useState('edit');
   const toastId = useRef(0);
 
   const dismissToast = useCallback((id) => {
@@ -139,6 +169,27 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     [deck?.cards, selectedManaValues, curveIncludesLands, selectedCardTypes],
   );
 
+  // In build mode the list is the whole catalog, narrowed by the same filters.
+  // The server also limits it to the commander's identity, so it starts over
+  // when the commanders change.
+  const commanderKey = JSON.stringify([
+    (deck?.signatureCards || []).filter((card) => card.includedInDeck !== false).map((card) => card.name),
+    deck?.colorIdentity || [],
+  ]);
+  const catalog = useCatalog(securedFetch, deckId,
+    { manaValues: selectedManaValues, cardTypes: selectedCardTypes, includeLands: curveIncludesLands },
+    listMode === 'build' && Boolean(deck), commanderKey);
+  const copiesInDeck = useMemo(() => {
+    const copies = new Map();
+    (deck?.cards || []).filter((card) => card.includedInDeck !== false).forEach((card) => {
+      copies.set(card.name, (copies.get(card.name) || 0) + card.quantity);
+    });
+    return copies;
+  }, [deck?.cards]);
+  const catalogCards = useMemo(() => catalog.cards.map((card) => ({
+    ...card, quantity: copiesInDeck.get(card.name) || 0, matchedScryfallCard: true,
+  })), [catalog.cards, copiesInDeck]);
+
   // Every filter currently narrowing the deck list. New filters add an entry
   // here and a line to resetFilters.
   const activeFilters = [];
@@ -227,14 +278,31 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
 
             <section className="library-section">
               <div className="library-heading">
-                <div><p className="eyebrow">Deck list</p><h2>Cards</h2></div>
-                <DeckFilterBar filters={activeFilters} onReset={resetFilters} />
+                <div>
+                  <p className="eyebrow">{listMode === 'build' ? 'Card catalog' : 'Deck list'}</p>
+                  <h2>{listMode === 'build' ? 'Find cards' : 'Cards'}</h2>
+                </div>
+                <div className="deck-list-controls">
+                  <ListModeToggle mode={listMode} onChange={setListMode} />
+                  <DeckFilterBar filters={activeFilters} onReset={resetFilters} />
+                </div>
               </div>
               <div className="card-list editor-card-list">
-                <CardTable cards={listedCards} editable
-                  onAddCard={addCard} onRemove={removeCard} onChoosePrinting={setPrintingCard} />
-                {activeFilters.length > 0 && !listedCards.length && (
-                  <p className="deck-filter-empty">No cards match the current filters.</p>
+                {listMode === 'build' ? (
+                  <>
+                    <CardTable cards={catalogCards} addOnly onAddCard={addCard} />
+                    <CatalogStatus catalog={catalog} shown={catalogCards.length}
+                      filtered={activeFilters.length > 0}
+                      hasCommander={signatureCards.some((card) => card.includedInDeck !== false)} />
+                  </>
+                ) : (
+                  <>
+                    <CardTable cards={listedCards} editable
+                      onAddCard={addCard} onRemove={removeCard} onChoosePrinting={setPrintingCard} />
+                    {activeFilters.length > 0 && !listedCards.length && (
+                      <p className="deck-filter-empty">No cards match the current filters.</p>
+                    )}
+                  </>
                 )}
               </div>
             </section>

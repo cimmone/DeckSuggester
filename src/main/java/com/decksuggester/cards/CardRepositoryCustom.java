@@ -19,7 +19,7 @@ public interface CardRepositoryCustom {
 
     /**
      * One printing per distinct name of playable cards, chosen as in {@link #findPreferredPrintings},
-     * with only the id, name, type line and image populated. Scans every printing,
+     * with only the fields {@link CardNameIndex} keeps populated. Scans every printing,
      * so it is for building {@link CardNameIndex}. The caller must close the stream.
      */
     Stream<Card> streamOnePrintingPerName();

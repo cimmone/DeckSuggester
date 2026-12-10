@@ -32,7 +32,8 @@ class DeckControllerTests {
     private final DeckController controller =
             new DeckController(deckRepository, importService, editService, historyService,
                     recommendationService, folderService, currentUser,
-                    new ImportProgressTracker(), bracketAnalysisService);
+                    new ImportProgressTracker(), bracketAnalysisService,
+                    mock(DeckCatalogService.class));
     private final UserIdentity alice = new UserIdentity("alice-id", "alice", "alice-library");
 
     @Test

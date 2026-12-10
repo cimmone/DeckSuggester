@@ -35,6 +35,8 @@ describe('countsAsLand', () => {
     expect(countsAsLand({ typeLine: 'Sorcery // Land', layout: 'modal_dfc' })).toBe(false);
     expect(countsAsLand({ typeLine: 'Land // Creature — Vampire', layout: 'modal_dfc' })).toBe(false);
     expect(countsAsLand({ typeLine: 'Basic Land — Forest' })).toBe(true);
+    expect(countsAsLand({ typeLine: 'Legendary Enchantment // Legendary Land', layout: 'transform' }))
+      .toBe(false);
   });
 });
 

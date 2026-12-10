@@ -39,6 +39,12 @@ public final class TestCards {
         return card;
     }
 
+    /** The card, with its Scryfall layout set (such as {@code "modal_dfc"}). */
+    public static Card withLayout(Card card, String layout) {
+        set(card, "layout", layout);
+        return card;
+    }
+
     private static void set(Object target, String field, Object value) {
         try {
             Field f = target.getClass().getDeclaredField(field);
