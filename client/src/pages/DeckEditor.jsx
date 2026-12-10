@@ -14,10 +14,10 @@ import { SignatureCards } from '../components/SignatureCards';
 import { SignatureCardsDialog } from '../components/SignatureCardsDialog';
 import { Toasts } from '../components/Toasts';
 import { API_BASE, createSecuredFetch } from '../lib/api';
-import { cardTypeBreakdown, filterByCardTypes } from '../lib/cardTypeBreakdown';
-import { filterByManaValues, manaCurve } from '../lib/manaCurve';
+import { breakdownFromCounts, cardTypeBreakdown, filterByCardTypes } from '../lib/cardTypeBreakdown';
+import { curveFromCounts, filterByManaValues, manaCurve } from '../lib/manaCurve';
 import { navigate } from '../lib/router';
-import { CATALOG_PAGE_SIZE, useCatalog } from '../lib/useCatalog';
+import { CATALOG_PAGE_SIZE, useCatalog, useCatalogStats } from '../lib/useCatalog';
 
 // What the build-mode list is showing: progress, errors, how much of the
 // catalog has loaded, and a button for the next page.
@@ -160,9 +160,9 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const toggleManaValue = useCallback(toggleIn(setSelectedManaValues), []);
   const toggleCardType = useCallback(toggleIn(setSelectedCardTypes), []);
 
-  const curve = useMemo(() => manaCurve(deck?.cards, curveIncludesLands),
+  const deckCurve = useMemo(() => manaCurve(deck?.cards, curveIncludesLands),
     [deck?.cards, curveIncludesLands]);
-  const typeBreakdown = useMemo(() => cardTypeBreakdown(deck?.cards), [deck?.cards]);
+  const deckTypeBreakdown = useMemo(() => cardTypeBreakdown(deck?.cards), [deck?.cards]);
   const listedCards = useMemo(
     () => filterByCardTypes(
       filterByManaValues(deck?.cards, selectedManaValues, curveIncludesLands), selectedCardTypes),
@@ -176,9 +176,26 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     (deck?.signatureCards || []).filter((card) => card.includedInDeck !== false).map((card) => card.name),
     deck?.colorIdentity || [],
   ]);
-  const catalog = useCatalog(securedFetch, deckId,
-    { manaValues: selectedManaValues, cardTypes: selectedCardTypes, includeLands: curveIncludesLands },
-    listMode === 'build' && Boolean(deck), commanderKey);
+  const building = listMode === 'build';
+  const listFilters = { manaValues: selectedManaValues, cardTypes: selectedCardTypes, includeLands: curveIncludesLands };
+  const catalog = useCatalog(securedFetch, deckId, listFilters, building && Boolean(deck), commanderKey);
+
+  // The charts count the deck in edit mode, and the catalog in build mode.
+  const catalogStats = useCatalogStats(securedFetch, deckId, listFilters, building && Boolean(deck),
+    commanderKey);
+  const catalogCurve = useMemo(() => curveFromCounts(catalogStats.stats?.manaValues),
+    [catalogStats.stats]);
+  const catalogTypeBreakdown = useMemo(() => breakdownFromCounts(catalogStats.stats?.types),
+    [catalogStats.stats]);
+  const curve = building ? catalogCurve : deckCurve;
+  const typeBreakdown = building ? catalogTypeBreakdown : deckTypeBreakdown;
+  let chartEmptyText = 'No cards to chart';
+  if (building) {
+    if (catalogStats.error) chartEmptyText = catalogStats.error;
+    else if (!catalogStats.ready) chartEmptyText = 'The card catalog is still loading';
+    else if (!catalogStats.stats) chartEmptyText = 'Counting the card catalog…';
+    else chartEmptyText = 'No catalog cards match the other filters';
+  }
   const copiesInDeck = useMemo(() => {
     const copies = new Map();
     (deck?.cards || []).filter((card) => card.includedInDeck !== false).forEach((card) => {
@@ -311,8 +328,12 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
               <section className="chart-panel mana-curve-panel">
                 <div className="chart-panel-heading">
                   <div>
-                    <p className="eyebrow">Deck stats</p><h2>Mana curve</h2>
-                    <span>Click a bar to filter the deck list to that mana value.</span>
+                    <p className="eyebrow">{building ? 'Catalog stats' : 'Deck stats'}</p><h2>Mana curve</h2>
+                    <span>
+                      {building
+                        ? 'Catalog cards matching the type filter. Click a bar to filter by mana value.'
+                        : 'Click a bar to filter the deck list to that mana value.'}
+                    </span>
                   </div>
                   <label className="mana-curve-toggle">
                     <input type="checkbox" checked={curveIncludesLands}
@@ -320,16 +341,22 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
                     Include lands
                   </label>
                 </div>
-                <ManaCurveChart curve={curve} selected={selectedManaValues} onToggle={toggleManaValue} />
+                <ManaCurveChart curve={curve} selected={selectedManaValues} onToggle={toggleManaValue}
+                  emptyText={chartEmptyText} />
               </section>
               <section className="chart-panel card-type-panel">
                 <div className="chart-panel-heading">
                   <div>
-                    <p className="eyebrow">Deck stats</p><h2>Card types</h2>
-                    <span>Click a slice to filter the deck list to that type.</span>
+                    <p className="eyebrow">{building ? 'Catalog stats' : 'Deck stats'}</p><h2>Card types</h2>
+                    <span>
+                      {building
+                        ? 'Catalog cards matching the mana value filter. Click a slice to filter by type.'
+                        : 'Click a slice to filter the deck list to that type.'}
+                    </span>
                   </div>
                 </div>
-                <CardTypeChart breakdown={typeBreakdown} selected={selectedCardTypes} onToggle={toggleCardType} />
+                <CardTypeChart breakdown={typeBreakdown} selected={selectedCardTypes} onToggle={toggleCardType}
+                  emptyText={chartEmptyText} />
               </section>
             </div>
           </>

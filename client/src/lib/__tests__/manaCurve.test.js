@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsAsLand, filterByManaValues, manaCurve } from '../manaCurve';
+import { GAP_FILL_LIMIT, countsAsLand, curveFromCounts, filterByManaValues, manaCurve } from '../manaCurve';
 
 const cards = [
   { name: 'Sol Ring', manaValue: 1, typeLine: 'Artifact', quantity: 1 },
@@ -51,5 +51,17 @@ describe('filterByManaValues', () => {
       .toEqual(['Ornithopter', 'Turntimber Symbiosis']);
     expect(names(filterByManaValues(cards, new Set(['0']), true)))
       .toEqual(['Forest', 'Ornithopter', 'Brightclove Pathway']);
+  });
+});
+
+describe('curveFromCounts', () => {
+  it('fills gaps only up to the gap-fill limit, then shows just the mana values with cards', () => {
+    const curve = curveFromCounts({ 1: 5, 3: 2, 1000000: 1, 0.5: 1 });
+    expect(curve.slice(0, 5)).toEqual([
+      { manaValue: '0', count: 0 }, { manaValue: '0.5', count: 1 }, { manaValue: '1', count: 5 },
+      { manaValue: '2', count: 0 }, { manaValue: '3', count: 2 },
+    ]);
+    expect(curve).toHaveLength(GAP_FILL_LIMIT + 3);
+    expect(curve.at(-1)).toEqual({ manaValue: '1000000', count: 1 });
   });
 });

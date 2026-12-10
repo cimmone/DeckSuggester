@@ -3,14 +3,24 @@ import { API_BASE } from './api';
 
 export const CATALOG_PAGE_SIZE = 100;
 
-function catalogUrl(deckId, { manaValues, cardTypes, includeLands }, offset) {
+function filterParams({ manaValues, cardTypes, includeLands }) {
   const params = new URLSearchParams();
   [...manaValues].forEach((value) => params.append('manaValue', value));
   [...cardTypes].forEach((type) => params.append('type', type));
   params.set('includeLands', String(includeLands));
+  return params;
+}
+
+function catalogUrl(deckId, filters, offset) {
+  const params = filterParams(filters);
   params.set('offset', String(offset));
   params.set('limit', String(CATALOG_PAGE_SIZE));
   return `${API_BASE}/decks/${encodeURIComponent(deckId)}/catalog?${params}`;
+}
+
+function filterKeyOf(filters, refreshKey) {
+  return JSON.stringify([[...filters.manaValues].sort(), [...filters.cardTypes].sort(),
+    filters.includeLands, refreshKey]);
 }
 
 // Catalog cards matching the deck editor's filters, a page at a time. Fetches
@@ -19,8 +29,7 @@ function catalogUrl(deckId, { manaValues, cardTypes, includeLands }, offset) {
 export function useCatalog(securedFetch, deckId, filters, enabled, refreshKey) {
   const [state, setState] = useState({ cards: [], total: 0, ready: true, loading: false, error: null });
   const request = useRef(0);
-  const filterKey = JSON.stringify([[...filters.manaValues].sort(), [...filters.cardTypes].sort(),
-    filters.includeLands, refreshKey]);
+  const filterKey = filterKeyOf(filters, refreshKey);
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
@@ -52,4 +61,38 @@ export function useCatalog(securedFetch, deckId, filters, enabled, refreshKey) {
 
   const loadMore = useCallback(() => load(state.cards.length, true), [load, state.cards.length]);
   return { ...state, loadMore };
+}
+
+// How many catalog cards each mana value and card type has under the filters,
+// for the charts in build mode: { manaValues: { '2': n }, types: { Land: n } }.
+// Each chart's counts leave out its own filter (the server's doing), so the
+// other bars and slices stay selectable. The last counts stay up while new
+// ones load, so the charts don't flash empty on every click.
+export function useCatalogStats(securedFetch, deckId, filters, enabled, refreshKey) {
+  const [state, setState] = useState({ stats: null, ready: true, loading: false, error: null });
+  const filterKey = filterKeyOf(filters, refreshKey);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    setState((current) => ({ ...current, loading: true, error: null }));
+    const handle = setTimeout(async () => {
+      try {
+        const url = `${API_BASE}/decks/${encodeURIComponent(deckId)}/catalog/stats?${filterParams(filtersRef.current)}`;
+        const response = await securedFetch(url);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(body.message || `Could not count the card catalog (error ${response.status}).`);
+        }
+        if (!cancelled) setState({ stats: body, ready: body.ready, loading: false, error: null });
+      } catch (error) {
+        if (!cancelled) setState((current) => ({ ...current, loading: false, error: error.message }));
+      }
+    }, 150);
+    return () => { cancelled = true; clearTimeout(handle); };
+  }, [enabled, filterKey, deckId, securedFetch]);
+
+  return state;
 }

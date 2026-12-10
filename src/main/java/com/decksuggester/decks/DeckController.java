@@ -177,6 +177,19 @@ public class DeckController {
                 offset, limit);
     }
 
+    /** How many catalog cards each mana value and card type has, under the deck editor's filters. */
+    @GetMapping("/{id}/catalog/stats")
+    public DeckCatalogService.CatalogStats catalogStats(
+            @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "manaValue", required = false) List<String> manaValues,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "type", required = false) List<String> types,
+            @org.springframework.web.bind.annotation.RequestParam(
+                    value = "includeLands", defaultValue = "false") boolean includeLands) {
+        return catalogService.stats(currentUser.require(), id, manaValues, types, includeLands);
+    }
+
     @PostMapping("/{id}/cards")
     public Deck addCard(@PathVariable String id, @RequestBody CardMutationRequest request) {
         UserIdentity owner = currentUser.require();

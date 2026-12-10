@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useCatalog } from '../useCatalog';
+import { useCatalog, useCatalogStats } from '../useCatalog';
 
 function json(body) {
   return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
@@ -44,5 +44,24 @@ describe('useCatalog', () => {
     const fetch = vi.fn(() => Promise.resolve({ ok: false, status: 404, json: () => Promise.reject(new Error()) }));
     const { result } = renderHook(() => useCatalog(fetch, 'd1', filters, true, ''));
     await waitFor(() => expect(result.current.error).toBe('Could not search the card catalog (error 404).'));
+  });
+});
+
+describe('useCatalogStats', () => {
+  it('asks for the counts under the filters', async () => {
+    const stats = { manaValues: { 2: 10 }, types: { Creature: 4 }, ready: true };
+    const fetch = vi.fn(() => json(stats));
+    const { result } = renderHook(() => useCatalogStats(fetch, 'd1', filters, true, ''));
+
+    await waitFor(() => expect(result.current.stats).toEqual(stats));
+    const url = new URL(fetch.mock.calls[0][0], 'http://x');
+    expect(url.pathname).toMatch(/\/decks\/d1\/catalog\/stats$/);
+    expect(url.searchParams.getAll('type')).toEqual(['Creature', 'Instant']);
+  });
+
+  it('does nothing until enabled', () => {
+    const fetch = vi.fn();
+    renderHook(() => useCatalogStats(fetch, 'd1', filters, false, ''));
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

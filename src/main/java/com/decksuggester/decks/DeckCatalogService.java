@@ -9,7 +9,9 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -45,8 +47,7 @@ public class DeckCatalogService {
      */
     public CatalogPage browse(UserIdentity owner, String deckId, Collection<String> manaValues,
                               Collection<String> types, boolean includeLands, int offset, int limit) {
-        Deck deck = deckRepository.findByIdAndOwnerIdAndLibraryId(deckId, owner.ownerId(), owner.libraryId())
-                .orElseThrow(() -> new DeckNotFoundException(deckId));
+        Deck deck = requireDeck(owner, deckId);
         if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new InvalidRequestException("The page must start at 0 or later and hold 1 to "
                     + MAX_PAGE_SIZE + " cards");
@@ -58,6 +59,48 @@ public class DeckCatalogService {
                 .map(page -> new CatalogPage(page.entries().stream().map(CatalogCard::of).toList(),
                         page.total(), true))
                 .orElseGet(() -> new CatalogPage(List.of(), 0, false));
+    }
+
+    /**
+     * How many catalog cards there are at each mana value and of each card type,
+     * for the deck editor's charts in build mode. Each chart counts the cards
+     * matching every filter but its own, so selecting a mana value doesn't
+     * empty the rest of the curve: the mana values are counted with the type
+     * filter (and without lands, unless {@code includeLands}, as on the curve),
+     * and the types with the mana value filter. Both keep the commander's limits.
+     * A card counts once, not per copy, and towards each of its types.
+     *
+     * @return the counts, or counts that are not ready while the card index loads
+     */
+    public CatalogStats stats(UserIdentity owner, String deckId, Collection<String> manaValues,
+                              Collection<String> types, boolean includeLands) {
+        Deck deck = requireDeck(owner, deckId);
+        Predicate<CardNameIndex.Entry> playable = playableIn(deck);
+        Predicate<CardNameIndex.Entry> forCurve = matchingTypes(types == null ? Set.of() : Set.copyOf(types))
+                .and(entry -> includeLands || !entry.land()).and(playable);
+        Predicate<CardNameIndex.Entry> forTypes =
+                matchingManaValues(parseManaValues(manaValues), includeLands).and(playable);
+        Optional<List<CardNameIndex.Entry>> curveCards = cardNameIndex.matching(forCurve);
+        Optional<List<CardNameIndex.Entry>> typeCards = cardNameIndex.matching(forTypes);
+        if (curveCards.isEmpty() || typeCards.isEmpty()) {
+            return new CatalogStats(Map.of(), Map.of(), false);
+        }
+        Map<String, Integer> byManaValue = new TreeMap<>();
+        curveCards.get().forEach(entry -> byManaValue.merge(formatManaValue(entry.manaValue()), 1, Integer::sum));
+        Map<String, Integer> byType = new TreeMap<>();
+        typeCards.get().forEach(entry -> entry.types().forEach(type -> byType.merge(type, 1, Integer::sum)));
+        return new CatalogStats(byManaValue, byType, true);
+    }
+
+    private Deck requireDeck(UserIdentity owner, String deckId) {
+        return deckRepository.findByIdAndOwnerIdAndLibraryId(deckId, owner.ownerId(), owner.libraryId())
+                .orElseThrow(() -> new DeckNotFoundException(deckId));
+    }
+
+    /** As the client writes a mana value: {@code 2} rather than {@code 2.0}, but {@code 0.5} as is. */
+    static String formatManaValue(double manaValue) {
+        return manaValue == Math.rint(manaValue) && !Double.isInfinite(manaValue)
+                ? Long.toString((long) manaValue) : Double.toString(manaValue);
     }
 
     private static Set<Double> parseManaValues(Collection<String> manaValues) {
@@ -96,6 +139,13 @@ public class DeckCatalogService {
                 .map(name -> COLOR_LETTERS.getOrDefault(name, name))
                 .collect(Collectors.toUnmodifiableSet());
         return entry -> entry.commanderLegal() && identity.containsAll(entry.colorIdentity());
+    }
+
+    /**
+     * Catalog card counts keyed by mana value (as the client writes it) and by
+     * card type; {@code ready} is false while the card index is still loading.
+     */
+    public record CatalogStats(Map<String, Integer> manaValues, Map<String, Integer> types, boolean ready) {
     }
 
     /** A page of catalog cards; {@code ready} is false while the card index is still loading. */

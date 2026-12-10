@@ -138,6 +138,16 @@ public class CardNameIndex {
         return Optional.of(new Page(matches.subList(from, to), matches.size()));
     }
 
+    /**
+     * Every entry matching a filter, alphabetically.
+     *
+     * @return the matches, or empty if the index is not available
+     */
+    public Optional<List<Entry>> matching(Predicate<Entry> filter) {
+        List<Entry> current = entries;
+        return current.isEmpty() ? Optional.empty() : Optional.of(current.stream().filter(filter).toList());
+    }
+
     private static int rank(String lowerName, String normalizedQuery) {
         if (lowerName.equals(normalizedQuery)) {
             return 0;

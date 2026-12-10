@@ -7,7 +7,7 @@ const DIMMED_COLOR = '#e3e3db';
 // Donut of how many cards have each card type. Clicking a slice toggles that
 // type in `selected`; while any type is selected the other slices fade.
 // The legend names every slice with its count, so no type relies on colour.
-export function CardTypeChart({ breakdown, selected, onToggle }) {
+export function CardTypeChart({ breakdown, selected, onToggle, emptyText = 'No cards to chart' }) {
   const chartElement = useRef(null);
 
   useEffect(() => {
@@ -52,6 +52,6 @@ export function CardTypeChart({ breakdown, selected, onToggle }) {
     return () => chart.destroy();
   }, [breakdown, selected, onToggle]);
 
-  if (!breakdown.length) return <div className="chart-empty deck-chart-empty">No cards to chart</div>;
+  if (!breakdown.length) return <div className="chart-empty deck-chart-empty">{emptyText}</div>;
   return <div ref={chartElement} aria-label="Card types pie chart" />;
 }

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -58,6 +59,10 @@ class DeckCatalogServiceTests {
             int from = Math.min(offset, matches.size());
             return Optional.of(new CardNameIndex.Page(
                     matches.subList(from, Math.min(from + limit, matches.size())), matches.size()));
+        });
+        when(index.matching(any())).thenAnswer(invocation -> {
+            Predicate<CardNameIndex.Entry> filter = invocation.getArgument(0);
+            return Optional.of(CATALOG.stream().filter(filter).toList());
         });
     }
 
@@ -129,11 +134,45 @@ class DeckCatalogServiceTests {
     }
 
     @Test
+    void countsEachChartWithEveryFilterButItsOwn() {
+        givenDeck(List.of());
+
+        DeckCatalogService.CatalogStats stats = service.stats(alice, deckId, List.of("2"), List.of("Sorcery"), false);
+
+        assertThat(stats.ready()).isTrue();
+        // The curve ignores the mana value filter but keeps the type filter.
+        assertThat(stats.manaValues()).containsExactlyInAnyOrderEntriesOf(Map.of("2", 2, "7", 1));
+        // The types ignore the type filter but keep the mana value filter.
+        assertThat(stats.types()).containsExactlyInAnyOrderEntriesOf(Map.of("Instant", 1, "Sorcery", 2));
+    }
+
+    @Test
+    void countsLandsOnTheCurveOnlyWhenAskedAndKeepsTheCommandersLimits() {
+        givenDeck(List.of(commander(List.of("Green"))));
+
+        assertThat(service.stats(alice, deckId, null, null, false).manaValues())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 1, "1", 1, "7", 1));
+        assertThat(service.stats(alice, deckId, null, null, true).manaValues())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("0", 2, "1", 1, "7", 1));
+        assertThat(service.stats(alice, deckId, null, null, true).types()).containsExactlyInAnyOrderEntriesOf(
+                Map.of("Land", 2, "Creature", 2, "Artifact", 1, "Sorcery", 1));
+    }
+
+    @Test
+    void writesManaValuesAsTheClientDoes() {
+        assertThat(DeckCatalogService.formatManaValue(2.0)).isEqualTo("2");
+        assertThat(DeckCatalogService.formatManaValue(0.5)).isEqualTo("0.5");
+        assertThat(DeckCatalogService.formatManaValue(1_000_000)).isEqualTo("1000000");
+    }
+
+    @Test
     void isNotReadyWhileTheIndexLoads() {
         givenDeck(List.of());
         doReturn(Optional.empty()).when(index).browse(any(), anyInt(), anyInt());
+        doReturn(Optional.empty()).when(index).matching(any());
 
         assertThat(service.browse(alice, deckId, null, null, false, 0, 10).ready()).isFalse();
+        assertThat(service.stats(alice, deckId, null, null, false).ready()).isFalse();
     }
 
     @Test

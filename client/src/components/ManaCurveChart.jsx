@@ -7,7 +7,7 @@ const DIMMED_COLOR = '#c4d6cb';
 
 // Column chart of how many cards sit at each mana value. Clicking a bar toggles
 // that mana value in `selected`; while any bar is selected the others dim.
-export function ManaCurveChart({ curve, selected, onToggle }) {
+export function ManaCurveChart({ curve, selected, onToggle, emptyText = 'No cards to chart' }) {
   const chartElement = useRef(null);
 
   useEffect(() => {
@@ -59,6 +59,6 @@ export function ManaCurveChart({ curve, selected, onToggle }) {
     return () => chart.destroy();
   }, [curve, selected, onToggle]);
 
-  if (!curve.length) return <div className="chart-empty deck-chart-empty">No cards to chart</div>;
+  if (!curve.length) return <div className="chart-empty deck-chart-empty">{emptyText}</div>;
   return <div ref={chartElement} aria-label="Mana curve bar chart" />;
 }

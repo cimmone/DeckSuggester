@@ -16,19 +16,26 @@ export function cardTypeColor(type) {
   return CARD_TYPE_COLORS[type] || FALLBACK_COLOR;
 }
 
+// Turns counts keyed by card type into the pie's slices, as [{ type, count }]
+// in palette order, leaving out types with no cards.
+export function breakdownFromCounts(counts) {
+  const rank = (type) => (TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length);
+  return Object.entries(counts || {}).filter(([, count]) => count > 0)
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([type, count]) => ({ type, count }));
+}
+
 // Copies of each card type in the deck (maybeboard left out), as
-// [{ type, count }] in palette order. A card with several types, on one face
-// or across faces, counts once towards each of them.
+// breakdownFromCounts gives them. A card with several types, on one face or
+// across faces, counts once towards each of them.
 export function cardTypeBreakdown(cards) {
-  const counts = new Map();
+  const counts = {};
   (cards || []).filter((card) => card.includedInDeck !== false).forEach((card) => {
     cardTypesAcrossFaces(card).forEach((type) => {
-      counts.set(type, (counts.get(type) || 0) + card.quantity);
+      counts[type] = (counts[type] || 0) + card.quantity;
     });
   });
-  const rank = (type) => (TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length);
-  return [...counts].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-    .map(([type, count]) => ({ type, count }));
+  return breakdownFromCounts(counts);
 }
 
 // The cards with any of the selected types. With nothing selected every card

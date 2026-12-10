@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardTypesAcrossFaces } from '../cardFormatting';
-import { cardTypeBreakdown, filterByCardTypes } from '../cardTypeBreakdown';
+import { breakdownFromCounts, cardTypeBreakdown, filterByCardTypes } from '../cardTypeBreakdown';
 
 const cards = [
   { name: 'Carnival // Carnage', typeLine: 'Instant // Sorcery', quantity: 1 },
@@ -36,5 +36,13 @@ describe('filterByCardTypes', () => {
     expect(filterByCardTypes(cards, new Set())).toBe(cards);
     expect(filterByCardTypes(cards, new Set(['Sorcery', 'Artifact'])).map((card) => card.name))
       .toEqual(['Carnival // Carnage', 'Sol Ring', 'Ornithopter']);
+  });
+});
+
+describe('breakdownFromCounts', () => {
+  it('orders counted types by palette slot and drops empty ones', () => {
+    expect(breakdownFromCounts({ Land: 3, Creature: 9, Instant: 0, Scheme: 1 })).toEqual([
+      { type: 'Creature', count: 9 }, { type: 'Land', count: 3 }, { type: 'Scheme', count: 1 },
+    ]);
   });
 });

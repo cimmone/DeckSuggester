@@ -171,5 +171,14 @@ class CardNameIndexTests {
     @Test
     void cannotBrowseBeforeLoading() {
         assertThat(index.browse(entry -> true, 0, 10)).isEmpty();
+        assertThat(index.matching(entry -> true)).isEmpty();
+    }
+
+    @Test
+    void listsEveryMatch() {
+        load(card("Sol Ring", "Artifact"), card("Llanowar Elves", "Creature — Elf Druid"));
+
+        assertThat(index.matching(entry -> entry.types().contains("Creature")).orElseThrow())
+                .extracting(CardNameIndex.Entry::name).containsExactly("Llanowar Elves");
     }
 }
