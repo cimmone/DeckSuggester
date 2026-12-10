@@ -5,6 +5,12 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { API_BASE } from '../lib/api';
 
+// The server's explanation of a refused change, or `fallback` when it gives none.
+async function reasonFor(response, fallback) {
+  const body = await response.json().catch(() => ({}));
+  return body.message || `${fallback} (error ${response.status}).`;
+}
+
 /** A tree view of the user's folders with create/rename/reorder/move/delete controls. */
 export function FolderManager({ securedFetch, folders, decks, onChange, onClose }) {
   const [name, setName] = useState('');
@@ -39,7 +45,7 @@ export function FolderManager({ securedFetch, folders, decks, onChange, onClose 
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name.trim(), parentId: parentId || null }),
       });
-      if (!response.ok) throw new Error('Could not create the folder');
+      if (!response.ok) throw new Error(await reasonFor(response, 'Could not create the folder'));
       setName('');
       await onChange();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -53,7 +59,7 @@ export function FolderManager({ securedFetch, folders, decks, onChange, onClose 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ parentId: targetFolderId === undefined ? null : targetFolderId, order }),
       });
-      if (!response.ok) throw new Error('Could not move the folder');
+      if (!response.ok) throw new Error(await reasonFor(response, 'Could not move the folder'));
       await onChange();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -64,7 +70,7 @@ export function FolderManager({ securedFetch, folders, decks, onChange, onClose 
     try {
       const response = await securedFetch(`${API_BASE}/folders/${encodeURIComponent(folderId)}`,
         { method: 'DELETE' });
-      if (!response.ok) throw new Error('Could not delete the folder');
+      if (!response.ok) throw new Error(await reasonFor(response, 'Could not delete the folder'));
       setConfirming(null);
       await onChange();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -79,7 +85,7 @@ export function FolderManager({ securedFetch, folders, decks, onChange, onClose 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: renameValue.trim() }),
       });
-      if (!response.ok) throw new Error('Could not rename the folder');
+      if (!response.ok) throw new Error(await reasonFor(response, 'Could not rename the folder'));
       setRenaming(null);
       await onChange();
     } catch (err) { setError(err.message); } finally { setBusy(false); }

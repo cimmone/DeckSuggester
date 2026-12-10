@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthChallenge } from './pages/AuthChallenge';
 import { DeckEditor } from './pages/DeckEditor';
 import { LibraryApp } from './pages/LibraryApp';
-import { API_BASE, getJson } from './lib/api';
+import { API_BASE, createSecuredFetch, getJson } from './lib/api';
 import { deckIdFromPath, useLocationPath } from './lib/router';
 import './styles.css';
 
@@ -20,12 +20,12 @@ function App() {
   }, [refreshSession]);
 
   async function signOut() {
-    // Fire-and-forget: the client always drops to signed-out state locally,
-    // regardless of whether the server call succeeds, so this bypasses the
-    // JSON request helpers rather than surfacing an error nothing reads.
-    await fetch(`${API_BASE}/auth/logout`, {
-      method: 'POST', headers: { [session.csrfHeaderName]: session.csrfToken },
-    });
+    // The client always drops to signed-out state locally, whether or not the
+    // server call succeeds, so nothing reads the response. It goes through the
+    // secured fetch so that a stale CSRF token is renewed rather than leaving
+    // the server session (and remember-me cookie) signed in.
+    await createSecuredFetch(session, () => {})(`${API_BASE}/auth/logout`, { method: 'POST' })
+      .catch(() => {});
     setSession({ authenticated: false });
   }
 
