@@ -77,6 +77,7 @@ class CardRepositoryCustomImpl implements CardRepositoryCustom {
                 .append("id", 1).append("name", 1).append("type_line", 1)
                 .append("cmc", 1).append("color_identity", 1).append("layout", 1)
                 .append("legalities.commander", 1).append("power", 1).append("toughness", 1)
+                .append("oracle_text", 1).append("card_faces.oracle_text", 1)
                 .append("image_uris.normal", 1).append("card_faces.image_uris.normal", 1);
         return scryfallMongoTemplate.aggregateStream(
                 Aggregation.newAggregation(onePrintingPerName(PLAYABLE, fields))

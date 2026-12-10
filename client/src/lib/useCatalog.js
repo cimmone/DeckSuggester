@@ -3,9 +3,11 @@ import { API_BASE } from './api';
 
 export const CATALOG_PAGE_SIZE = 100;
 
-// `subtypes` and `subtypeOf` (the card type the subtype chart shows) are optional.
-function filterParams({ manaValues, cardTypes, subtypes, includeLands, subtypeOf }) {
+// `query` (the search box), `subtypes` and `subtypeOf` (the card type the
+// subtype chart shows) are optional.
+function filterParams({ query, manaValues, cardTypes, subtypes, includeLands, subtypeOf }) {
   const params = new URLSearchParams();
+  if (query?.trim()) params.set('q', query.trim());
   [...manaValues].forEach((value) => params.append('manaValue', value));
   [...cardTypes].forEach((type) => params.append('type', type));
   [...(subtypes || [])].forEach((subtype) => params.append('subtype', subtype));
@@ -22,7 +24,7 @@ function catalogUrl(deckId, filters, offset) {
 }
 
 function filterKeyOf(filters, refreshKey) {
-  return JSON.stringify([[...filters.manaValues].sort(), [...filters.cardTypes].sort(),
+  return JSON.stringify([filters.query?.trim() || '', [...filters.manaValues].sort(), [...filters.cardTypes].sort(),
     [...(filters.subtypes || [])].sort(), filters.includeLands, filters.subtypeOf, refreshKey]);
 }
 
@@ -97,6 +99,38 @@ export function useCatalogStats(securedFetch, deckId, filters, enabled, refreshK
     }, 150);
     return () => { cancelled = true; clearTimeout(handle); };
   }, [enabled, filterKey, deckId, securedFetch]);
+
+  return state;
+}
+
+// The names of the deck's cards matching a search, for filtering the deck list
+// in edit mode; null while there is no search. The server runs the search, as
+// it has each card's rules text. The last names stay while a new search runs
+// or fails, so a query that is still being typed doesn't empty the list.
+export function useDeckSearch(securedFetch, deckId, query, enabled, refreshKey) {
+  const [state, setState] = useState({ names: null, ready: true, loading: false, error: null });
+  const trimmed = (query || '').trim();
+
+  useEffect(() => {
+    if (!enabled || !trimmed) {
+      setState({ names: null, ready: true, loading: false, error: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setState((current) => ({ ...current, loading: true, error: null }));
+    (async () => {
+      try {
+        const url = `${API_BASE}/decks/${encodeURIComponent(deckId)}/search?q=${encodeURIComponent(trimmed)}`;
+        const response = await securedFetch(url);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || `Could not search the deck (error ${response.status}).`);
+        if (!cancelled) setState({ names: new Set(body.names), ready: body.ready, loading: false, error: null });
+      } catch (error) {
+        if (!cancelled) setState((current) => ({ ...current, loading: false, error: error.message }));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [enabled, trimmed, deckId, securedFetch, refreshKey]);
 
   return state;
 }

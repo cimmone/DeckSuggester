@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useCatalog, useCatalogStats } from '../useCatalog';
+import { useCatalog, useCatalogStats, useDeckSearch } from '../useCatalog';
 
 function json(body) {
   return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
@@ -63,5 +63,42 @@ describe('useCatalogStats', () => {
     const fetch = vi.fn();
     renderHook(() => useCatalogStats(fetch, 'd1', filters, false, ''));
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('catalog requests', () => {
+  it('send the search, when there is one', async () => {
+    const fetch = vi.fn(() => json({ cards: [], total: 0, ready: true }));
+    renderHook(() => useCatalog(fetch, 'd1', { ...filters, query: ' o:"draw a card" ' }, true, ''));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(new URL(fetch.mock.calls[0][0], 'http://x').searchParams.get('q')).toBe('o:"draw a card"');
+  });
+});
+
+describe('useDeckSearch', () => {
+  it('has no names while there is no search', () => {
+    const fetch = vi.fn();
+    const { result } = renderHook(() => useDeckSearch(fetch, 'd1', '  ', true, ''));
+    expect(result.current.names).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('asks which deck cards match, and keeps them when a later search fails', async () => {
+    const fetch = vi.fn()
+      .mockReturnValueOnce(json({ names: ['Lightning Bolt'], ready: true }))
+      .mockReturnValueOnce(Promise.resolve({ ok: false, status: 400,
+        json: () => Promise.resolve({ message: "Search: a '(' is missing its ')'" }) }));
+    const { result, rerender } = renderHook(({ query }) => useDeckSearch(fetch, 'd1', query, true, ''),
+      { initialProps: { query: 'o:damage' } });
+
+    await waitFor(() => expect(result.current.names).toEqual(new Set(['Lightning Bolt'])));
+    const url = new URL(fetch.mock.calls[0][0], 'http://x');
+    expect(url.pathname).toMatch(/\/decks\/d1\/search$/);
+    expect(url.searchParams.get('q')).toBe('o:damage');
+
+    rerender({ query: 'o:(' });
+    await waitFor(() => expect(result.current.error).toBe("Search: a '(' is missing its ')'"));
+    expect(result.current.names).toEqual(new Set(['Lightning Bolt']));
   });
 });

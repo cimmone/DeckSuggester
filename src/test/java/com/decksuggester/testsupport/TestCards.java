@@ -39,6 +39,12 @@ public final class TestCards {
         return card;
     }
 
+    /** The card, with its rules text set. */
+    public static Card withOracleText(Card card, String oracleText) {
+        set(card, "oracleText", oracleText);
+        return card;
+    }
+
     /** The card, with its Scryfall layout set (such as {@code "modal_dfc"}). */
     public static Card withLayout(Card card, String layout) {
         set(card, "layout", layout);

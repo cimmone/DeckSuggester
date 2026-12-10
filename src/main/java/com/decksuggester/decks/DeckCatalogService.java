@@ -3,6 +3,7 @@ package com.decksuggester.decks;
 import com.decksuggester.InvalidRequestException;
 import com.decksuggester.auth.UserIdentity;
 import com.decksuggester.cards.CardNameIndex;
+import com.decksuggester.cards.CardQuery;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
@@ -41,22 +42,24 @@ public class DeckCatalogService {
 
     /**
      * Catalog cards matching the filters, alphabetically. A card matches when it
-     * has one of the mana values (if any are given; lands are left out unless
-     * {@code includeLands}), one of the card types (if any are given) and one of
-     * the subtypes (if any are given). Once the deck has a commander, only cards legal in Commander and inside the
-     * commander's color identity are offered.
+     * matches the search {@code query} (see {@link CardQuery}; blank for any
+     * card), has one of the mana values (if any are given; lands are left out
+     * unless {@code includeLands}), one of the card types (if any are given) and
+     * one of the subtypes (if any are given). Once the deck has a commander, only
+     * cards legal in Commander and inside the commander's color identity are offered.
      *
      * @return the page, or a page that is not ready while the card index loads
      */
-    public CatalogPage browse(UserIdentity owner, String deckId, Collection<String> manaValues,
-                              Collection<String> types, Collection<String> subtypes,
-                              boolean includeLands, int offset, int limit) {
+    public CatalogPage browse(UserIdentity owner, String deckId, String query,
+                              Collection<String> manaValues, Collection<String> types,
+                              Collection<String> subtypes, boolean includeLands, int offset, int limit) {
         Deck deck = requireDeck(owner, deckId);
         if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new InvalidRequestException("The page must start at 0 or later and hold 1 to "
                     + MAX_PAGE_SIZE + " cards");
         }
-        Predicate<CardNameIndex.Entry> filter = matchingManaValues(parseManaValues(manaValues), includeLands)
+        Predicate<CardNameIndex.Entry> filter = matching(CardQuery.parse(query))
+                .and(matchingManaValues(parseManaValues(manaValues), includeLands))
                 .and(matchingTypes(setOf(types)))
                 .and(matchingSubtypes(setOf(subtypes)))
                 .and(playableIn(deck));
@@ -75,16 +78,16 @@ public class DeckCatalogService {
      * {@code includeLands}, as on the curve), the types with the mana value and
      * subtype filters, and the subtypes with the mana value and type filters,
      * keeping the {@value #MAX_SUBTYPES} most common. All keep the commander's
-     * limits. A card counts once, not per copy, and towards each of its types
-     * and subtypes.
+     * limits and the search {@code query}. A card counts once, not per copy, and
+     * towards each of its types and subtypes.
      *
      * @return the counts, or counts that are not ready while the card index loads
      */
-    public CatalogStats stats(UserIdentity owner, String deckId, Collection<String> manaValues,
-                              Collection<String> types, Collection<String> subtypes,
-                              boolean includeLands, String subtypeOf) {
+    public CatalogStats stats(UserIdentity owner, String deckId, String query,
+                              Collection<String> manaValues, Collection<String> types,
+                              Collection<String> subtypes, boolean includeLands, String subtypeOf) {
         Deck deck = requireDeck(owner, deckId);
-        Predicate<CardNameIndex.Entry> playable = playableIn(deck);
+        Predicate<CardNameIndex.Entry> playable = matching(CardQuery.parse(query)).and(playableIn(deck));
         Predicate<CardNameIndex.Entry> byManaValue = matchingManaValues(parseManaValues(manaValues), includeLands);
         Predicate<CardNameIndex.Entry> byType = matchingTypes(setOf(types));
         Predicate<CardNameIndex.Entry> bySubtype = matchingSubtypes(setOf(subtypes));
@@ -124,6 +127,39 @@ public class DeckCatalogService {
 
     private static Predicate<CardNameIndex.Entry> matchingSubtypes(Set<String> subtypes) {
         return subtypes.isEmpty() ? entry -> true : entry -> entry.hasAnySubtype(subtypes);
+    }
+
+    /**
+     * The names of the deck's cards that a search matches, for filtering the
+     * deck list in edit mode. A card the index doesn't know (one not matched to
+     * Scryfall) is searched by name alone.
+     *
+     * @return the names, or a result that is not ready while the card index loads
+     */
+    public DeckSearch searchDeck(UserIdentity owner, String deckId, String query) {
+        Deck deck = requireDeck(owner, deckId);
+        CardQuery parsed = CardQuery.parse(query);
+        if (!cardNameIndex.isReady()) {
+            return new DeckSearch(List.of(), false);
+        }
+        List<String> names = java.util.stream.Stream.concat(deck.getSignatureCards().stream(), deck.getCards().stream())
+                .map(DeckCard::name)
+                .filter(name -> name != null && parsed.matches(cardNameIndex.find(name)
+                        .<CardQuery.Searchable>map(entry -> entry)
+                        .orElseGet(() -> new NameOnly(name.trim().toLowerCase(java.util.Locale.ROOT)))))
+                .distinct()
+                .toList();
+        return new DeckSearch(names, true);
+    }
+
+    private record NameOnly(String lowerName) implements CardQuery.Searchable {
+        public String lowerOracleText() {
+            return "";
+        }
+    }
+
+    private static Predicate<CardNameIndex.Entry> matching(CardQuery query) {
+        return query.isEmpty() ? entry -> true : query::matches;
     }
 
     private Deck requireDeck(UserIdentity owner, String deckId) {
@@ -182,6 +218,10 @@ public class DeckCatalogService {
      */
     public record CatalogStats(Map<String, Integer> manaValues, Map<String, Integer> types,
                                Map<String, Integer> subtypes, boolean ready) {
+    }
+
+    /** The deck's cards a search matched; {@code ready} is false while the card index is still loading. */
+    public record DeckSearch(List<String> names, boolean ready) {
     }
 
     /** A page of catalog cards; {@code ready} is false while the card index is still loading. */

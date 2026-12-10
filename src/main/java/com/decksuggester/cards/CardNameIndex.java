@@ -37,13 +37,14 @@ public class CardNameIndex {
     /**
      * One card, as its preferred printing. {@code colorIdentity} holds color
      * letters, as Scryfall gives them; {@code types}, {@code subtypes} (keyed
-     * by card type) and {@code land} are read off the type line by {@link CardTypes}.
+     * by card type) and {@code land} are read off the type line by {@link CardTypes};
+     * {@code lowerOracleText} is its rules text in lower case, for {@link CardQuery}.
      */
     public record Entry(String scryfallId, String name, String typeLine, String imageUrl,
                         String lowerName, double manaValue, List<String> colorIdentity,
                         String layout, boolean commanderLegal, String power, String toughness,
                         String releasedAt, Set<String> types, Map<String, Set<String>> subtypes,
-                        boolean land) {
+                        boolean land, String lowerOracleText) implements CardQuery.Searchable {
 
         /** Every subtype, whatever its card type. */
         public boolean hasAnySubtype(Set<String> wanted) {
@@ -57,6 +58,7 @@ public class CardNameIndex {
 
     private final CardRepository cardRepository;
     private volatile List<Entry> entries = List.of();
+    private volatile Map<String, Entry> entriesByLowerName = Map.of();
 
     public CardNameIndex(CardRepository cardRepository) {
         this.cardRepository = cardRepository;
@@ -88,8 +90,10 @@ public class CardNameIndex {
                         card.isLegal("commander"), card.getPower(), card.getToughness(),
                         card.getReleasedAt(), CardTypes.acrossFaces(typeLine),
                         CardTypes.subtypesByType(typeLine),
-                        CardTypes.countsAsLand(card.getLayout(), typeLine)));
+                        CardTypes.countsAsLand(card.getLayout(), typeLine),
+                        card.getOracleText().toLowerCase(Locale.ROOT)));
             });
+            entriesByLowerName = Map.copyOf(byLowerName);
             entries = List.copyOf(byLowerName.values());
             log.info("Indexed {} card names in {} ms", entries.size(),
                     (System.nanoTime() - start) / 1_000_000);
@@ -143,6 +147,17 @@ public class CardNameIndex {
         int from = Math.min(Math.max(offset, 0), matches.size());
         int to = Math.min(from + Math.max(limit, 0), matches.size());
         return Optional.of(new Page(matches.subList(from, to), matches.size()));
+    }
+
+    /** Whether the index has loaded, so that {@link #find} and the searches can answer. */
+    public boolean isReady() {
+        return !entries.isEmpty();
+    }
+
+    /** The entry for a card name, ignoring case. */
+    public Optional<Entry> find(String name) {
+        return name == null ? Optional.empty()
+                : Optional.ofNullable(entriesByLowerName.get(name.trim().toLowerCase(Locale.ROOT)));
     }
 
     /**

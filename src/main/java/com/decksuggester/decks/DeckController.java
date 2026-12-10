@@ -163,6 +163,7 @@ public class DeckController {
     @GetMapping("/{id}/catalog")
     public DeckCatalogService.CatalogPage catalog(
             @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(value = "q", required = false) String query,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "manaValue", required = false) List<String> manaValues,
             @org.springframework.web.bind.annotation.RequestParam(
@@ -175,7 +176,7 @@ public class DeckController {
                     value = "offset", defaultValue = "0") int offset,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "limit", defaultValue = "100") int limit) {
-        return catalogService.browse(currentUser.require(), id, manaValues, types, subtypes,
+        return catalogService.browse(currentUser.require(), id, query, manaValues, types, subtypes,
                 includeLands, offset, limit);
     }
 
@@ -183,6 +184,7 @@ public class DeckController {
     @GetMapping("/{id}/catalog/stats")
     public DeckCatalogService.CatalogStats catalogStats(
             @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(value = "q", required = false) String query,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "manaValue", required = false) List<String> manaValues,
             @org.springframework.web.bind.annotation.RequestParam(
@@ -193,8 +195,16 @@ public class DeckController {
                     value = "includeLands", defaultValue = "false") boolean includeLands,
             @org.springframework.web.bind.annotation.RequestParam(
                     value = "subtypeOf", required = false) String subtypeOf) {
-        return catalogService.stats(currentUser.require(), id, manaValues, types, subtypes,
+        return catalogService.stats(currentUser.require(), id, query, manaValues, types, subtypes,
                 includeLands, subtypeOf);
+    }
+
+    /** The names of the deck's cards matching a card search, such as {@code o:flying}. */
+    @GetMapping("/{id}/search")
+    public DeckCatalogService.DeckSearch searchDeck(
+            @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(value = "q", required = false) String query) {
+        return catalogService.searchDeck(currentUser.require(), id, query);
     }
 
     @PostMapping("/{id}/cards")

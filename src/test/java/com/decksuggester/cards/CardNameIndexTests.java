@@ -59,7 +59,7 @@ class CardNameIndexTests {
         assertThat(index.search("soup", 10).orElseThrow()).containsExactly(new CardNameIndex.Entry(
                 "id-Hot Soup", "Hot Soup", "Artifact — Equipment", "https://img/Hot Soup", "hot soup",
                 1.0, List.of(), null, false, null, null, null, Set.of("Artifact"),
-                Map.of("Artifact", Set.of("Equipment")), false));
+                Map.of("Artifact", Set.of("Equipment")), false, ""));
     }
 
     @Test
@@ -173,6 +173,15 @@ class CardNameIndexTests {
     void cannotBrowseBeforeLoading() {
         assertThat(index.browse(entry -> true, 0, 10)).isEmpty();
         assertThat(index.matching(entry -> true)).isEmpty();
+    }
+
+    @Test
+    void keepsRulesTextAndFindsCardsByName() {
+        load(TestCards.withOracleText(card("Serra Angel", "Creature — Angel"), "Flying, vigilance"));
+
+        assertThat(index.isReady()).isTrue();
+        assertThat(index.find("  SERRA angel ").orElseThrow().lowerOracleText()).isEqualTo("flying, vigilance");
+        assertThat(index.find("Wind Drake")).isEmpty();
     }
 
     @Test

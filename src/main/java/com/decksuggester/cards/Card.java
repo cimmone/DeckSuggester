@@ -32,6 +32,10 @@ public class Card {
     @Field("type_line")
     private String typeLine;
 
+    /** Rules text; double-faced and split cards have it on their faces instead. */
+    @Field("oracle_text")
+    private String oracleText;
+
     private String power;
 
     private String toughness;
@@ -92,6 +96,21 @@ public class Card {
 
     public String getTypeLine() {
         return typeLine;
+    }
+
+    /**
+     * The card's rules text, or every face's joined by a newline for a card whose
+     * faces carry their own; empty when it has none.
+     */
+    public String getOracleText() {
+        if (oracleText != null) {
+            return oracleText;
+        }
+        if (cardFaces == null) {
+            return "";
+        }
+        return cardFaces.stream().map(CardFace::oracleText).filter(text -> text != null && !text.isEmpty())
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     public String getPower() {
@@ -165,7 +184,8 @@ public class Card {
                 .orElse(null);
     }
 
-    public record CardFace(@Field("image_uris") Map<String, String> imageUris) {
+    public record CardFace(@Field("image_uris") Map<String, String> imageUris,
+                           @Field("oracle_text") String oracleText) {
     }
 
 }

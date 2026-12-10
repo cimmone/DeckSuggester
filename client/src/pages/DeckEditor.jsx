@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AddCardBox } from '../components/AddCardBox';
+import { CardSearchBox } from '../components/CardSearchBox';
 import { AppFooter } from '../components/AppFooter';
 import { BracketPanel } from '../components/BracketPanel';
 import { CardTable } from '../components/CardTable';
@@ -19,12 +19,14 @@ import { breakdownFromCounts, cardTypeBreakdown, filterByCardTypes } from '../li
 import { curveFromCounts, filterByManaValues, manaCurve } from '../lib/manaCurve';
 import { navigate } from '../lib/router';
 import { filterBySubtypes, subtypeBreakdown, subtypeSlicesFromCounts } from '../lib/subtypeBreakdown';
-import { CATALOG_PAGE_SIZE, useCatalog, useCatalogStats } from '../lib/useCatalog';
+import { CATALOG_PAGE_SIZE, useCatalog, useCatalogStats, useDeckSearch } from '../lib/useCatalog';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 // What the build-mode list is showing: progress, errors, how much of the
 // catalog has loaded, and a button for the next page.
 function CatalogStatus({ catalog, shown, filtered, hasCommander }) {
-  if (catalog.error) return <p className="deck-filter-empty">{catalog.error}</p>;
+  // Errors, such as a search that doesn't parse, show under the search box.
+  if (catalog.error) return null;
   if (!catalog.ready) {
     return <p className="deck-filter-empty">The card catalog is still loading. Try again in a moment.</p>;
   }
@@ -64,6 +66,8 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const [selectedSubtypes, setSelectedSubtypes] = useState(() => new Set());
   const [subtypeCardType, setSubtypeCardType] = useState('Creature');
   const [listMode, setListMode] = useState('edit');
+  const [searchText, setSearchText] = useState('');
+  const searchQuery = useDebouncedValue(searchText.trim(), 300);
   const toastId = useRef(0);
 
   const dismissToast = useCallback((id) => {
@@ -170,12 +174,19 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const deckTypeBreakdown = useMemo(() => cardTypeBreakdown(deck?.cards), [deck?.cards]);
   const deckSubtypeSlices = useMemo(() => subtypeBreakdown(deck?.cards, subtypeCardType),
     [deck?.cards, subtypeCardType]);
-  const listedCards = useMemo(
-    () => filterBySubtypes(filterByCardTypes(
-      filterByManaValues(deck?.cards, selectedManaValues, curveIncludesLands), selectedCardTypes),
-    selectedSubtypes),
-    [deck?.cards, selectedManaValues, curveIncludesLands, selectedCardTypes, selectedSubtypes],
-  );
+  // In edit mode the server says which of the deck's cards a search matches,
+  // as it has their rules text. It searches again when the deck's cards change.
+  const deckNamesKey = (deck?.cards || []).map((card) => card.name).join('\n');
+  const deckSearch = useDeckSearch(securedFetch, deckId, searchQuery, listMode === 'edit' && Boolean(deck),
+    deckNamesKey);
+  const listedCards = useMemo(() => {
+    const searched = searchQuery && deckSearch.names
+      ? (deck?.cards || []).filter((card) => deckSearch.names.has(card.name)) : deck?.cards;
+    return filterBySubtypes(filterByCardTypes(
+      filterByManaValues(searched, selectedManaValues, curveIncludesLands), selectedCardTypes),
+    selectedSubtypes);
+  }, [deck?.cards, searchQuery, deckSearch.names, selectedManaValues, curveIncludesLands,
+    selectedCardTypes, selectedSubtypes]);
 
   // In build mode the list is the whole catalog, narrowed by the same filters.
   // The server also limits it to the commander's identity, so it starts over
@@ -186,7 +197,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   ]);
   const building = listMode === 'build';
   const listFilters = {
-    manaValues: selectedManaValues, cardTypes: selectedCardTypes, subtypes: selectedSubtypes,
+    query: searchQuery, manaValues: selectedManaValues, cardTypes: selectedCardTypes, subtypes: selectedSubtypes,
     includeLands: curveIncludesLands,
   };
   const catalog = useCatalog(securedFetch, deckId, listFilters, building && Boolean(deck), commanderKey);
@@ -203,9 +214,10 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   const curve = building ? catalogCurve : deckCurve;
   const typeBreakdown = building ? catalogTypeBreakdown : deckTypeBreakdown;
   const subtypeSlices = building ? catalogSubtypeSlices : deckSubtypeSlices;
+  const searchError = building ? catalog.error || catalogStats.error : deckSearch.error;
   let chartEmptyText = 'No cards to chart';
   if (building) {
-    if (catalogStats.error) chartEmptyText = catalogStats.error;
+    if (catalogStats.error) chartEmptyText = 'Couldn’t count the card catalog';
     else if (!catalogStats.ready) chartEmptyText = 'The card catalog is still loading';
     else if (!catalogStats.stats) chartEmptyText = 'Counting the card catalog…';
     else chartEmptyText = 'No catalog cards match the other filters';
@@ -224,6 +236,9 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
   // Every filter currently narrowing the deck list. New filters add an entry
   // here and a line to resetFilters.
   const activeFilters = [];
+  if (searchQuery) {
+    activeFilters.push({ key: 'search', label: `Search ${searchQuery}`, onClear: () => setSearchText('') });
+  }
   if (selectedManaValues.size) {
     const values = [...selectedManaValues].sort((a, b) => Number(a) - Number(b)).join(', ');
     activeFilters.push({
@@ -247,6 +262,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
     });
   }
   const resetFilters = () => {
+    setSearchText('');
     setSelectedManaValues(new Set());
     setSelectedCardTypes(new Set());
     setSelectedSubtypes(new Set());
@@ -311,8 +327,11 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
             </div>
 
             <section className="editor-add">
-              <p className="eyebrow">Add cards</p>
-              <AddCardBox securedFetch={securedFetch} onAddCard={addCard} />
+              <div className="editor-add-heading">
+                <p className="eyebrow">Search cards</p>
+                <ListModeToggle mode={listMode} onChange={setListMode} />
+              </div>
+              <CardSearchBox value={searchText} onChange={setSearchText} error={searchError} />
             </section>
 
             <section className="library-section">
@@ -321,10 +340,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
                   <p className="eyebrow">{listMode === 'build' ? 'Card catalog' : 'Deck list'}</p>
                   <h2>{listMode === 'build' ? 'Find cards' : 'Cards'}</h2>
                 </div>
-                <div className="deck-list-controls">
-                  <ListModeToggle mode={listMode} onChange={setListMode} />
-                  <DeckFilterBar filters={activeFilters} onReset={resetFilters} />
-                </div>
+                <DeckFilterBar filters={activeFilters} onReset={resetFilters} />
               </div>
               <div className="card-list editor-card-list">
                 {listMode === 'build' ? (
