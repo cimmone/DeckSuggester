@@ -57,6 +57,19 @@ class SecurityAndTenancyTests {
                 .isInstanceOf(CardImageNotFoundException.class);
     }
 
+    @Test
+    void thumbnailsComeFromScryfallsSmallFolderAndStillPassValidation() {
+        assertThat(ScryfallImageService.smallVersionOf("https://cards.scryfall.io/normal/front/a/b/x.jpg?1"))
+                .isEqualTo("https://cards.scryfall.io/small/front/a/b/x.jpg?1");
+        assertThat(ScryfallImageService.smallVersionOf("https://cards.scryfall.io/large/front/normal/x.jpg"))
+                .isEqualTo("https://cards.scryfall.io/large/front/normal/x.jpg");
+        assertThat(ScryfallImageService.smallVersionOf(null)).isNull();
+        // Rewriting never turns a disallowed host into an allowed one.
+        assertThatThrownBy(() -> ScryfallImageService.validatedScryfallUri(
+                ScryfallImageService.smallVersionOf("https://example.com/normal/x.jpg")))
+                .isInstanceOf(CardImageNotFoundException.class);
+    }
+
     private Deck deck(UserIdentity owner) {
         return new Deck(owner, 123, "Test", "", "https://archidekt.com/decks/123/test",
                 10, "Root", 10, "Root", Instant.EPOCH, List.of());

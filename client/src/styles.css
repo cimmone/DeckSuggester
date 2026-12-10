@@ -97,6 +97,11 @@ select, .danger-button { border: 1px solid #ccd1ca; border-radius: 8px; padding:
 .card-list { padding: 6px 20px 16px 62px; border-top: 1px solid #e3e3db; background: #f5f4ee; }
 .card-line { display: grid; grid-template-columns: 36px minmax(130px, 1.1fr) minmax(130px, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e3e3da; color: #79847e; font-size: 11px; }.card-line:last-child { border: 0; }.card-line strong { color: #33473e; }.quantity { color: #b07a31; }.mana-value { white-space: nowrap; }.unmatched { color: #a54b3f; }
 .card-name { position: relative; min-width: 0; }
+.card-name-cell.with-thumbnail { display: flex; align-items: center; gap: 10px; }
+.card-thumb { flex: none; width: 32px; }
+.card-thumb.is-empty { aspect-ratio: 63 / 88; border: 1px dashed #c3c4ba; border-radius: 3px; }
+.card-thumb .card-image { border-radius: 3px; box-shadow: 0 1px 2px rgba(20,30,25,.18); }
+.card-thumb .card-image.is-error { padding: 0; font-size: 0; box-shadow: none; }
 .card-name.has-image { cursor: zoom-in; outline: none; }
 .card-name.has-image:focus strong, .card-name.has-image:hover strong { color: #9b6a29; text-decoration: underline; text-decoration-style: dotted; }
 /* Positioned via inline top/left computed in JS (fixed + clamped to the

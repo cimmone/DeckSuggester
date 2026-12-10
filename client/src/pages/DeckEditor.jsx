@@ -345,7 +345,7 @@ export function DeckEditor({ session, deckId, onSignOut, onUnauthenticated }) {
               <div className="card-list editor-card-list">
                 {listMode === 'build' ? (
                   <>
-                    <CardTable cards={catalogCards} addOnly onAddCard={addCard} />
+                    <CardTable cards={catalogCards} addOnly thumbnails onAddCard={addCard} />
                     <CatalogStatus catalog={catalog} shown={catalogCards.length}
                       filtered={activeFilters.length > 0}
                       hasCommander={signatureCards.some((card) => card.includedInDeck !== false)} />

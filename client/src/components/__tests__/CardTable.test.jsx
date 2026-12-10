@@ -19,4 +19,18 @@ describe('CardTable', () => {
     fireEvent.click(screen.getByTitle('Add Arcane Signet to the deck'));
     expect(onAddCard).toHaveBeenCalledWith('Arcane Signet');
   });
+
+  it('shows a small thumbnail beside each name only when asked', () => {
+    const { container, rerender } = render(<CardTable cards={cards} addOnly onAddCard={() => {}} />);
+    expect(container.querySelectorAll('.card-thumb')).toHaveLength(0);
+
+    rerender(<CardTable cards={[{ ...cards[0], scryfallId: 'sol-1' }, { name: 'Homebrew', quantity: 1 }]}
+      addOnly thumbnails onAddCard={() => {}} />);
+    const images = container.querySelectorAll('.card-thumb img');
+    expect(images).toHaveLength(1);
+    expect(images[0].getAttribute('src')).toBe('/api/v1/cards/sol-1/image?size=small');
+    expect(images[0]).toHaveAttribute('alt', '');
+    expect(images[0]).toHaveAttribute('loading', 'lazy');
+    expect(container.querySelectorAll('.card-thumb.is-empty')).toHaveLength(1);
+  });
 });

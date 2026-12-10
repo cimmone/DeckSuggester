@@ -106,10 +106,22 @@ function SortableHeader({ columns, sort, onSort, editable, addOnly }) {
   );
 }
 
+// A small picture of the card beside its name. It is decorative (the name is
+// right next to it), so it has no alt text, and it loads only once scrolled near.
+function CardThumbnail({ card }) {
+  if (!card.matchedScryfallCard || !card.scryfallId) return <span className="card-thumb is-empty" />;
+  return (
+    <span className="card-thumb">
+      <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image?size=small`} alt="" />
+    </span>
+  );
+}
+
 // `editable` gives each row remove and add buttons; `addOnly` just an add
 // button, for cards that are not (necessarily) in the deck, with the Qty
-// column showing how many copies the deck has.
-export function CardTable({ cards, editable, addOnly, onAddCard, onRemove, onChoosePrinting }) {
+// column showing how many copies the deck has. `thumbnails` puts a small
+// picture of each card beside its name.
+export function CardTable({ cards, editable, addOnly, thumbnails, onAddCard, onRemove, onChoosePrinting }) {
   const [sort, setSort] = useState({ key: 'name', direction: 'asc' });
 
   const sorted = useMemo(
@@ -134,8 +146,13 @@ export function CardTable({ cards, editable, addOnly, onAddCard, onRemove, onCho
               {addOnly && !card.quantity ? '—' : `${card.quantity}×`}
             </td>
             <td className="col-name">
-              <CardName card={card} onChoosePrinting={onChoosePrinting} />
-              {!card.matchedScryfallCard && <span className="unmatched"> Not in Scryfall</span>}
+              <span className={thumbnails ? 'card-name-cell with-thumbnail' : 'card-name-cell'}>
+                {thumbnails && <CardThumbnail card={card} />}
+                <span>
+                  <CardName card={card} onChoosePrinting={onChoosePrinting} />
+                  {!card.matchedScryfallCard && <span className="unmatched"> Not in Scryfall</span>}
+                </span>
+              </span>
             </td>
             <td className="col-type">{card.typeLine || 'Unknown type'}</td>
             <td className="col-mv mana-value">{formatManaValue(card.manaValue)}</td>
