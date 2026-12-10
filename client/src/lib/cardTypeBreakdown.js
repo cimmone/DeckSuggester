@@ -1,0 +1,39 @@
+import { cardTypesAcrossFaces } from './cardFormatting';
+
+// Each card type's slot in the validated categorical palette. The pie lists
+// types in this order so neighbouring slices keep the palette's tested
+// colour-blind separation, and a type keeps its colour whatever else is in the
+// deck. Kindred, and the rare types with no slot, share neutral greys.
+export const CARD_TYPE_COLORS = {
+  Creature: '#257de0', Instant: '#f47230', Sorcery: '#00b894', Artifact: '#f2a600',
+  Enchantment: '#ee7fac', Land: '#008a17', Planeswalker: '#6a4ce2', Battle: '#ec4647',
+  Kindred: '#8b948f',
+};
+const FALLBACK_COLOR = '#c4c9c4';
+const TYPE_ORDER = Object.keys(CARD_TYPE_COLORS);
+
+export function cardTypeColor(type) {
+  return CARD_TYPE_COLORS[type] || FALLBACK_COLOR;
+}
+
+// Copies of each card type in the deck (maybeboard left out), as
+// [{ type, count }] in palette order. A card with several types, on one face
+// or across faces, counts once towards each of them.
+export function cardTypeBreakdown(cards) {
+  const counts = new Map();
+  (cards || []).filter((card) => card.includedInDeck !== false).forEach((card) => {
+    cardTypesAcrossFaces(card).forEach((type) => {
+      counts.set(type, (counts.get(type) || 0) + card.quantity);
+    });
+  });
+  const rank = (type) => (TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length);
+  return [...counts].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([type, count]) => ({ type, count }));
+}
+
+// The cards with any of the selected types. With nothing selected every card
+// is listed.
+export function filterByCardTypes(cards, selected) {
+  if (!selected.size) return cards || [];
+  return (cards || []).filter((card) => cardTypesAcrossFaces(card).some((type) => selected.has(type)));
+}

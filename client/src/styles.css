@@ -188,14 +188,15 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .deck-filter-chip b { color: #58665f; }
 .deck-filter-bar .small-button { cursor: pointer; }
 .deck-filter-empty { margin: 14px 0 4px; color: #8b948f; font-size: 13px; }
-.library-section:has(+ .mana-curve-panel) { padding-bottom: 24px; }
-.mana-curve-panel { margin-bottom: 70px; }
-.mana-curve-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 12px; }
-.mana-curve-heading h2 { margin: 4px 0; }
-.mana-curve-heading span { color: #8b948f; font-size: 12px; }
+.library-section:has(+ .deck-stats) { padding-bottom: 24px; }
+.deck-stats { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; margin-bottom: 70px; }
+@media (max-width: 900px) { .deck-stats { grid-template-columns: minmax(0, 1fr); } }
+.chart-panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 12px; }
+.chart-panel-heading h2 { margin: 4px 0; }
+.chart-panel-heading span { color: #8b948f; font-size: 12px; }
 .mana-curve-toggle { display: flex; align-items: center; gap: 8px; color: #52605a; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .mana-curve-toggle input { accent-color: #174b38; }
-.mana-curve-empty { height: 260px; }
+.deck-chart-empty { height: 260px; }
 .add-card-box .input-row { display: flex; gap: 10px; }
 .autocomplete { position: relative; flex: 1; }
 .autocomplete input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #cfd0c6; background: #fff; }

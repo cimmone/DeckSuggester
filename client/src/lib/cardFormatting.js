@@ -18,6 +18,16 @@ export function cardTypes(card) {
   return found.length ? found : [card.typeLine ? 'Other' : 'Unknown'];
 }
 
+// The card types of every face of a split, adventure or double-faced card
+// (e.g. "Instant // Sorcery" -> Instant and Sorcery). Scryfall joins the faces'
+// type lines with " // "; each face's sub-types and super-types are dropped.
+export function cardTypesAcrossFaces(card) {
+  const faces = (card.typeLine || '').split('//');
+  const types = faces.flatMap((face) => cardTypes({ typeLine: face.trim() }));
+  const known = types.filter((type) => KNOWN_TYPES.has(type));
+  return [...new Set(known.length ? known : [card.typeLine ? 'Other' : 'Unknown'])];
+}
+
 // Everything to the right of the em/en dash on a Magic type line is the card's
 // sub-type(s) (e.g. "Legendary Creature — Elf Wizard" -> "Elf Wizard").
 export function cardSubType(card) {

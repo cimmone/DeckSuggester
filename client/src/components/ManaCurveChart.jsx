@@ -59,6 +59,6 @@ export function ManaCurveChart({ curve, selected, onToggle }) {
     return () => chart.destroy();
   }, [curve, selected, onToggle]);
 
-  if (!curve.length) return <div className="chart-empty mana-curve-empty">No cards to chart</div>;
+  if (!curve.length) return <div className="chart-empty deck-chart-empty">No cards to chart</div>;
   return <div ref={chartElement} aria-label="Mana curve bar chart" />;
 }
