@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CardTable } from '../CardTable';
 
 const cards = [
@@ -32,5 +32,56 @@ describe('CardTable', () => {
     expect(images[0]).toHaveAttribute('alt', '');
     expect(images[0]).toHaveAttribute('loading', 'lazy');
     expect(container.querySelectorAll('.card-thumb.is-empty')).toHaveLength(1);
+  });
+
+  describe('thumbnails', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    // Stands in for the browser's IntersectionObserver, so the test decides
+    // when each thumbnail reaches the screen.
+    function stubObserver() {
+      const observers = [];
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback, options) {
+          this.callback = callback;
+          this.options = options;
+          this.elements = [];
+          this.disconnect = vi.fn();
+          observers.push(this);
+        }
+
+        observe(element) { this.elements.push(element); }
+      });
+      return observers;
+    }
+
+    const matched = [{ ...cards[0], scryfallId: 'sol-1' }, { ...cards[1], scryfallId: 'sig-1' }];
+
+    it('fetch a picture only once it scrolls near the screen', () => {
+      const observers = stubObserver();
+      const { container } = render(<CardTable cards={matched} addOnly thumbnails onAddCard={() => {}} />);
+
+      expect(container.querySelectorAll('.card-thumb img')).toHaveLength(0);
+      expect(observers).toHaveLength(2);
+      expect(observers[0].options.rootMargin).toBe('100px');
+
+      const solRing = observers.find((observer) => observer.elements[0].closest('tr').textContent.includes('Sol Ring'));
+      act(() => solRing.callback([{ isIntersecting: true }]));
+      const images = container.querySelectorAll('.card-thumb img');
+      expect(images).toHaveLength(1);
+      expect(images[0].getAttribute('src')).toBe('/api/v1/cards/sol-1/image?size=small');
+      expect(solRing.disconnect).toHaveBeenCalled();
+    });
+
+    it('open the full-size preview while hovered', () => {
+      const { container } = render(<CardTable cards={matched} addOnly thumbnails onAddCard={() => {}} />);
+      const thumbnail = container.querySelector('.card-thumb');
+
+      fireEvent.mouseEnter(thumbnail);
+      const preview = screen.getByRole('tooltip');
+      expect(preview.querySelector('img').getAttribute('src')).toMatch(/\/cards\/(sol|sig)-1\/image$/);
+      fireEvent.mouseLeave(thumbnail);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
   });
 });

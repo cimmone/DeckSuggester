@@ -2,24 +2,21 @@ import { useMemo, useRef, useState } from 'react';
 import { API_BASE } from '../lib/api';
 import { creaturePower, creatureToughness, formatManaValue, releaseDate } from '../lib/cardFormatting';
 import { sortCards } from '../lib/sorting';
+import { useInView } from '../lib/useInView';
 import { CardImage } from './CardImage';
 
 const CARD_PREVIEW_WIDTH = 250;
 const CARD_PREVIEW_ASPECT_RATIO = 88 / 63; // Standard Magic card height:width ratio
 const CARD_PREVIEW_MARGIN = 12;
 
-function CardName({ card, onChoosePrinting }) {
+// The full-size picture of a card that opens beside whatever `anchorRef`
+// points at (its name, or its thumbnail) while that is hovered or focused.
+function useCardPreview(card) {
   const anchorRef = useRef(null);
   const [previewStyle, setPreviewStyle] = useState(null);
-  const hasImage = card.matchedScryfallCard && card.scryfallId;
-  const canChoosePrinting = Boolean(hasImage && onChoosePrinting);
+  const hasImage = Boolean(card.matchedScryfallCard && card.scryfallId);
 
-  function choosePrinting() {
-    hidePreview();
-    onChoosePrinting(card);
-  }
-
-  function showPreview() {
+  function show() {
     if (!hasImage || !anchorRef.current) return;
     const rect = anchorRef.current.getBoundingClientRect();
     const previewHeight = CARD_PREVIEW_WIDTH * CARD_PREVIEW_ASPECT_RATIO;
@@ -43,8 +40,26 @@ function CardName({ card, onChoosePrinting }) {
     setPreviewStyle({ top, left });
   }
 
-  function hidePreview() {
+  function hide() {
     setPreviewStyle(null);
+  }
+
+  const preview = previewStyle && (
+    <span className="card-preview" role="tooltip"
+      style={{ top: `${previewStyle.top}px`, left: `${previewStyle.left}px` }}>
+      <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`} alt={card.name} />
+    </span>
+  );
+  return { anchorRef, hasImage, show, hide, preview };
+}
+
+function CardName({ card, onChoosePrinting }) {
+  const { anchorRef, hasImage, show, hide, preview } = useCardPreview(card);
+  const canChoosePrinting = Boolean(hasImage && onChoosePrinting);
+
+  function choosePrinting() {
+    hide();
+    onChoosePrinting(card);
   }
 
   return (
@@ -59,16 +74,33 @@ function CardName({ card, onChoosePrinting }) {
           choosePrinting();
         }
       } : undefined}
-      onMouseEnter={showPreview} onMouseLeave={hidePreview}
-      onFocus={showPreview} onBlur={hidePreview}>
+      onMouseEnter={show} onMouseLeave={hide}
+      onFocus={show} onBlur={hide}>
       <strong>{card.name}</strong>
-      {previewStyle && (
-        <span className="card-preview" role="tooltip"
-          style={{ top: `${previewStyle.top}px`, left: `${previewStyle.left}px` }}>
-          <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image`}
-            alt={card.name} />
-        </span>
-      )}
+      {preview}
+    </span>
+  );
+}
+
+// How far below the screen a thumbnail starts loading, so it is usually ready
+// by the time it scrolls into view without fetching rows far down the list.
+const THUMBNAIL_LOAD_MARGIN = '100px';
+
+// A small picture of the card beside its name, which opens the full-size
+// preview while hovered. It is decorative (the name beside it carries the
+// card's identity and its own preview for keyboard users), so it has no alt
+// text. It fetches its image only once it scrolls within THUMBNAIL_LOAD_MARGIN
+// of the screen; until then it shows the loading placeholder.
+function CardThumbnail({ card }) {
+  const { anchorRef, hasImage, show, hide, preview } = useCardPreview(card);
+  const inView = useInView(anchorRef, THUMBNAIL_LOAD_MARGIN);
+  if (!hasImage) return <span className="card-thumb is-empty" />;
+  return (
+    <span ref={anchorRef} className="card-thumb" onMouseEnter={show} onMouseLeave={hide}>
+      {inView
+        ? <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image?size=small`} alt="" />
+        : <span className="card-image is-loading" />}
+      {preview}
     </span>
   );
 }
@@ -103,17 +135,6 @@ function SortableHeader({ columns, sort, onSort, editable, addOnly }) {
         {(editable || addOnly) && <th className="col-edit" scope="col">{addOnly ? 'Add' : 'Edit'}</th>}
       </tr>
     </thead>
-  );
-}
-
-// A small picture of the card beside its name. It is decorative (the name is
-// right next to it), so it has no alt text, and it loads only once scrolled near.
-function CardThumbnail({ card }) {
-  if (!card.matchedScryfallCard || !card.scryfallId) return <span className="card-thumb is-empty" />;
-  return (
-    <span className="card-thumb">
-      <CardImage src={`${API_BASE}/cards/${encodeURIComponent(card.scryfallId)}/image?size=small`} alt="" />
-    </span>
   );
 }
 
