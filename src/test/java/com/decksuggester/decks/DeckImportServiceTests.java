@@ -200,7 +200,7 @@ class DeckImportServiceTests {
         UserIdentity owner = new UserIdentity("alice-id", "alice", "alice-library");
         Deck saved = service.importManualDeck(
                 new DeckImportService.ManualImportRequest("My Deck", "", "Rhys the Redeemed",
-                        "1 Sol Ring\n2 Forest", null),
+                        "1 Sol Ring\n2 Forest", null, null),
                 owner);
 
         assertThat(saved.getSource()).isEqualTo(DeckSource.MANUAL);
@@ -218,6 +218,48 @@ class DeckImportServiceTests {
         assertThat(saved.getCards().get(1).quantity()).isEqualTo(2);
         assertThat(saved.getCards().get(1).matchedScryfallCard()).isTrue();
         assertThat(saved.getCards().get(1).scryfallId()).isEqualTo("forest-1");
+    }
+
+    @Test
+    void importingAManualDeckWithAPartnerSavesBothSignatureCardsOutsideTheList() {
+        when(cardRepository.findPreferredPrinting("Thrasios, Triton Hero"))
+                .thenReturn(java.util.Optional.of(scryfallCard("thrasios", "Thrasios, Triton Hero",
+                        "Legendary Creature \u2014 Merfolk Wizard", List.of("G", "U"), "1", "3", "2016-11-11")));
+        when(cardRepository.findPreferredPrinting("Tymna the Weaver"))
+                .thenReturn(java.util.Optional.of(scryfallCard("tymna", "Tymna the Weaver",
+                        "Legendary Creature \u2014 Human Cleric", List.of("W", "B"), "2", "2", "2016-11-11")));
+        when(cardRepository.findPreferredPrintings(any())).thenReturn(List.of());
+        when(deckRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> i.getArgument(0));
+
+        Deck saved = service.importManualDeck(new DeckImportService.ManualImportRequest("Partners", "",
+                "Thrasios, Triton Hero", "1 tymna the weaver\n1 Sol Ring", null, " Tymna the Weaver "),
+                new UserIdentity("alice-id", "alice", "alice-library"));
+
+        assertThat(saved.getSignatureCards()).extracting(DeckCard::name)
+                .containsExactly("Thrasios, Triton Hero", "Tymna the Weaver");
+        assertThat(saved.getCards()).extracting(DeckCard::name).containsExactly("Sol Ring");
+    }
+
+    @Test
+    void importingAManualDeckRejectsTheSameCardTwiceOrAnUnknownPartner() {
+        when(cardRepository.findPreferredPrinting("Rhys the Redeemed"))
+                .thenReturn(java.util.Optional.of(scryfallCard("rhys-1", "Rhys the Redeemed",
+                        "Legendary Creature \u2014 Elf Warrior", List.of("G"), "1", "1", "2007-10-01")));
+        when(cardRepository.findPreferredPrinting("rhys the redeemed"))
+                .thenReturn(java.util.Optional.of(scryfallCard("rhys-1", "Rhys the Redeemed",
+                        "Legendary Creature \u2014 Elf Warrior", List.of("G"), "1", "1", "2007-10-01")));
+        when(cardRepository.findPreferredPrinting("Not A Card")).thenReturn(java.util.Optional.empty());
+        UserIdentity owner = new UserIdentity("alice-id", "alice", "alice-library");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.importManualDeck(
+                new DeckImportService.ManualImportRequest("Deck", "", "Rhys the Redeemed", "", null,
+                        "rhys the redeemed"), owner))
+                .isInstanceOf(com.decksuggester.InvalidRequestException.class)
+                .hasMessageContaining("different cards");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.importManualDeck(
+                new DeckImportService.ManualImportRequest("Deck", "", "Rhys the Redeemed", "", null,
+                        "Not A Card"), owner))
+                .hasMessageContaining("not a known Magic card");
     }
 
     private com.decksuggester.cards.Card scryfallCard(String id, String name, String typeLine,

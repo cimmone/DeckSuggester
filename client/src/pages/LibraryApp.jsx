@@ -154,8 +154,8 @@ export function LibraryApp({ session, onSignOut, onUnauthenticated }) {
           <div>
             <p className="eyebrow">Import decks</p>
             <h1>Your collection,<br /><em>mapped.</em></h1>
-            <p>Import an Archidekt folder (every nested deck), a single Moxfield deck, or paste a raw
-              decklist. Cards are matched to the local Scryfall catalog automatically.</p>
+            <p>Import an Archidekt folder (every nested deck) or a single Moxfield deck, or create a
+              deck here. Cards are matched to the local Scryfall catalog automatically.</p>
           </div>
           <form className="import-panel" onSubmit={importFolder}>
             <label htmlFor="folder-url">Archidekt folder or Moxfield deck URL</label>
@@ -167,7 +167,7 @@ export function LibraryApp({ session, onSignOut, onUnauthenticated }) {
             </div>
             <span>Nested Archidekt folders are discovered recursively. Existing decks are refreshed.</span>
             <div className="import-extra-actions">
-              <button type="button" className="small-button" onClick={() => setShowManualImport(true)}>Paste a decklist</button>
+              <button type="button" className="small-button" onClick={() => setShowManualImport(true)}>Create a deck</button>
               <button type="button" className="small-button" onClick={() => setShowFolderManager(true)}>Manage folders</button>
             </div>
           </form>

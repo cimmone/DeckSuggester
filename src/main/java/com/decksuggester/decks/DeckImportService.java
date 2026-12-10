@@ -196,7 +196,11 @@ public class DeckImportService {
                 List.of(deckEntity.getName()));
     }
 
-    /** Creates a {@link DeckSource#MANUAL} deck from a pasted card list plus a signature card. */
+    /**
+     * Creates a {@link DeckSource#MANUAL} deck from a signature card, an optional
+     * second one (for a commander with Partner or the like) and an optional
+     * pasted card list.
+     */
     public Deck importManualDeck(ManualImportRequest request, UserIdentity owner) {
         if (request == null) {
             throw new InvalidRequestException("A deck name and card list are required");
@@ -208,15 +212,25 @@ public class DeckImportService {
             throw new InvalidRequestException("A signature card (commander) name is required");
         }
         String signatureName = request.signatureCardName().trim();
-        Card signatureCard = cardRepository.findPreferredPrinting(signatureName)
-                .orElseThrow(() -> new InvalidRequestException("\"" + signatureName
-                        + "\" is not a known Magic card"));
+        Card signatureCard = knownCard(signatureName);
+        String partnerName = request.partnerCardName() == null ? "" : request.partnerCardName().trim();
+        Card partnerCard = null;
+        if (!partnerName.isEmpty()) {
+            partnerCard = knownCard(partnerName);
+            if (normalizeCardName(partnerCard.getName()).equals(normalizeCardName(signatureCard.getName()))) {
+                throw new InvalidRequestException("The two signature cards must be different cards");
+            }
+        }
+        Set<String> signatureNames = new java.util.HashSet<>(List.of(normalizeCardName(signatureName)));
+        if (partnerCard != null) {
+            signatureNames.add(normalizeCardName(partnerName));
+        }
 
         List<RawCard> rawCards = parseDecklist(request.cardList());
-        // The signature card is stored separately; drop it from the main list if
-        // the user also pasted it so it is not double-counted.
+        // The signature cards are stored separately; drop them from the main list
+        // if the user also pasted them so they are not double-counted.
         rawCards = rawCards.stream()
-                .filter(raw -> !raw.name.trim().equalsIgnoreCase(signatureName))
+                .filter(raw -> !signatureNames.contains(normalizeCardName(raw.name)))
                 .toList();
 
         Set<String> names = new LinkedHashSet<>();
@@ -229,7 +243,11 @@ public class DeckImportService {
                     .forEach(card -> byName.putIfAbsent(normalizeCardName(card.getName()), card));
         }
 
-        DeckCard signature = deckCardFromCard(signatureCard, 1, List.of("Commander"), true);
+        List<DeckCard> signatures = new ArrayList<>(List.of(
+                deckCardFromCard(signatureCard, 1, List.of("Commander"), true)));
+        if (partnerCard != null) {
+            signatures.add(deckCardFromCard(partnerCard, 1, List.of("Commander"), true));
+        }
         List<DeckCard> cards = new ArrayList<>();
         for (RawCard raw : rawCards) {
             Card card = byName.get(normalizeCardName(raw.name));
@@ -247,7 +265,7 @@ public class DeckImportService {
         Deck deck = new Deck(owner, externalId, request.name().trim(),
                 request.description() == null ? "" : request.description().trim(), sourceUrl,
                 0L, "My Decks", 0L, "My Decks", Instant.now(), cards, DeckSource.MANUAL,
-                List.of(signature), request.folderId());
+                signatures, request.folderId());
         Deck saved = deckRepository.save(deck);
         historyService.record(owner, saved, DeckHistory.Action.IMPORT, null, null,
                 saved.getCards().size());
@@ -573,8 +591,14 @@ public class DeckImportService {
                                int cardsImported, int unmatchedCards, List<String> deckNames) {
     }
 
+    /** {@code partnerCardName} is optional: a second signature card, as for Partner. */
     public record ManualImportRequest(String name, String description, String signatureCardName,
-                                      String cardList, String folderId) {
+                                      String cardList, String folderId, String partnerCardName) {
+    }
+
+    private Card knownCard(String name) {
+        return cardRepository.findPreferredPrinting(name)
+                .orElseThrow(() -> new InvalidRequestException("\"" + name + "\" is not a known Magic card"));
     }
 
     private record FolderReference(long id, String name) {

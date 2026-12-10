@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { API_BASE } from '../lib/api';
 
 export function AddCardBox({
-  securedFetch, onAddCard, placeholder = 'Add a card by name…', label = 'Card name',
+  securedFetch, onAddCard, placeholder = 'Add a card by name…', label = 'Card name', buttonLabel = 'Add',
 }) {
   const suggestionsId = useId();
   const [query, setQuery] = useState('');
@@ -108,8 +108,8 @@ export function AddCardBox({
             </ul>
           )}
         </div>
-        <button className="primary-button" onClick={submit}
-          disabled={!suggestions.length}>Add</button>
+        <button type="button" className="primary-button" onClick={submit}
+          disabled={!suggestions.length}>{buttonLabel}</button>
       </div>
     </div>
   );
