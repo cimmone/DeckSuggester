@@ -285,13 +285,13 @@ footer { padding: 25px; border-top: 1px solid #d6d7ce; color: #919a94; text-alig
 .deck-title-block .deck-source a { display: inline; color: inherit; font: inherit; text-decoration: underline; }
 .deck-title-block .deck-source a:hover { color: #a06d28; }
 .move-folder-select { border: 1px solid #d3d6ce; border-radius: 7px; padding: 6px 8px; background: #fff; color: #415048; font-size: 10px; max-width: 150px; }
-.signature-preview { position: fixed; z-index: 40; width: 220px; padding: 14px; border-radius: 14px; background: #17251f; box-shadow: 0 18px 45px rgba(20,31,26,.4); pointer-events: none; }
+.signature-preview { position: fixed; z-index: 40; width: max-content; padding: 14px; border-radius: 14px; background: #17251f; box-shadow: 0 18px 45px rgba(20,31,26,.4); pointer-events: none; }
 .signature-preview strong { display: block; color: #f0d99f; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
-.signature-preview-grid { display: grid; gap: 12px; }
+.signature-preview-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 192px; gap: 12px; }
 .signature-preview-item { display: grid; gap: 6px; }
 .signature-preview-item .card-image { --skeleton-base: #2a3b33; --skeleton-shine: rgba(255,255,255,.1); border-radius: 8px; }
 .signature-preview-item .placeholder { display: grid; place-items: center; height: 140px; border: 1px dashed #4d695f; border-radius: 8px; color: #aabbb3; font-size: 11px; text-align: center; padding: 6px; }
-.signature-preview-item small { color: #cdd8d2; font-size: 11px; }
+.signature-preview-item small { text-align: center; color: #cdd8d2; font-size: 11px; }
 
 /* --- Commander bracket panel (deck editor) --------------------------------- */
 .deck-bracket { color: #174b38; font-style: normal; font-weight: 500; }

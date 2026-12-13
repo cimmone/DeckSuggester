@@ -5,7 +5,8 @@ import { cardColors } from '../lib/cardFormatting';
 import { CardImage } from './CardImage';
 import { CardTable } from './CardTable';
 
-const SIGNATURE_PREVIEW_WIDTH = 200;
+// Mirrors .signature-preview: 14px padding, 192px per card and a 12px gap between cards.
+const signaturePreviewWidth = (count) => 28 + count * 192 + (count - 1) * 12;
 const PREVIEW_MARGIN = 12;
 
 export function DeckRow({ deck, folders, onDelete, onUpdate, onMoveToFolder }) {
@@ -35,7 +36,7 @@ export function DeckRow({ deck, folders, onDelete, onUpdate, onMoveToFolder }) {
   function positionSignature() {
     if (!titleRef.current) return null;
     const rect = titleRef.current.getBoundingClientRect();
-    const maxLeft = Math.max(window.innerWidth - SIGNATURE_PREVIEW_WIDTH - PREVIEW_MARGIN,
+    const maxLeft = Math.max(window.innerWidth - signaturePreviewWidth(signatures.length) - PREVIEW_MARGIN,
       PREVIEW_MARGIN);
     const left = Math.min(Math.max(rect.left, PREVIEW_MARGIN), maxLeft);
     const top = rect.bottom + PREVIEW_MARGIN;
