@@ -55,7 +55,7 @@ public class SecurityConfig {
                                                   UserAccountService userAccountService) {
         TokenBasedRememberMeServices rememberMeServices =
                 new TokenBasedRememberMeServices(rememberMeKey, userAccountService);
-        rememberMeServices.setTokenValiditySeconds((int) Duration.ofHours(24).toSeconds());
+        rememberMeServices.setTokenValiditySeconds((int) Duration.ofDays(30).toSeconds());
         // AuthController decides whether to remember (from the request body, a
         // JSON POST with no query/form "remember-me" parameter for the default
         // servlet-parameter check to find), so skip that check and always set
